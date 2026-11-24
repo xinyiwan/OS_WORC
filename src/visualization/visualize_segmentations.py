@@ -18,7 +18,7 @@ segmentation_file_name = 'mask.nii.gz'
 base_data_dir = '/projects/0/prjs1425/Osteosarcoma_WORC/exp_data'
 
 # Colors for different versions
-colors = ['blue', 'yellow', 'pink']
+colors = ['yellow', 'red', 'blue']
 version_colors = dict(zip(versions, colors))
 
 
@@ -205,20 +205,20 @@ def plot_segs(modality, patient_id, output_dir='output_visualizations', add_titl
 
         # Plot contour with label
         contours = ax.contour(seg_slice.T, levels=[0.5], colors=version_colors[version],
-                             linewidths=3, origin='lower')
+                             linewidths=5, origin='lower')
 
         # Add label (compatible with newer matplotlib versions)
-        if hasattr(contours, 'collections') and len(contours.collections) > 0:
-            contours.collections[0].set_label(version)
-        elif hasattr(contours, 'legend_elements'):
-            # For newer matplotlib, use a manual legend entry
-            ax.plot([], [], color=version_colors[version], linewidth=2, label=version)
-        else:
-            # Fallback: create a dummy plot for legend
-            ax.plot([], [], color=version_colors[version], linewidth=2, label=version)
+        # if hasattr(contours, 'collections') and len(contours.collections) > 0:
+        #     contours.collections[0].set_label(version)
+        # elif hasattr(contours, 'legend_elements'):
+        #     # For newer matplotlib, use a manual legend entry
+        #     ax.plot([], [], color=version_colors[version], linewidth=2, label=version)
+        # else:
+        #     # Fallback: create a dummy plot for legend
+        #     ax.plot([], [], color=version_colors[version], linewidth=2, label=version)
 
     # Add legend
-    ax.legend(loc='upper left', fontsize=12)
+    # ax.legend(loc='upper left', fontsize=12)
 
     # Add title
     axis_names = ['Sagittal', 'Coronal', 'Axial']
@@ -283,16 +283,21 @@ def main():
 if __name__ == '__main__':
     # main()
 
-    # A
-    plot_segs('T1W', 'OS_000004_01', output_dir='output_visualizations/examples', add_title=False, versions=['v9'], normalisize=False)
-    # B
-    plot_segs('T1W_FS_C', 'OS_000061_01', output_dir='output_visualizations/examples', add_title=False, versions=['v9'], normalisize=False, clip=False)
+    # # A
+    # plot_segs('T1W', 'OS_000004_01', output_dir='output_visualizations/examples', add_title=False, versions=['v9'], normalisize=False)
+    # # B
+    # plot_segs('T1W_FS_C', 'OS_000061_01', output_dir='output_visualizations/examples', add_title=False, versions=['v9'], normalisize=False, clip=False)
 
-    # C
-    plot_segs('T2W_FS', 'OS_000093_01', output_dir='output_visualizations/examples', add_title=False, versions=['v0','v9'], normalisize=True, clip=True)
-    # D
-    plot_segs('T1W_FS_C', 'OS_000071_01', output_dir='output_visualizations/examples', add_title=False, versions=['v0','v9'], normalisize=False)
+    # # C
+    # plot_segs('T2W_FS', 'OS_000093_01', output_dir='output_visualizations/examples', add_title=False, versions=['v0','v9'], normalisize=True, clip=True)
+    # # D
+    # plot_segs('T1W_FS_C', 'OS_000071_01', output_dir='output_visualizations/examples', add_title=False, versions=['v0','v9'], normalisize=False)
     
-    # E
-    plot_segs('T1W_FS_C', 'OS_000094_02', output_dir='output_visualizations/examples', add_title=False, versions=['v0', 'v1','v9'], normalisize=False)
+    # # E
+    # plot_segs('T1W_FS_C', 'OS_000094_02', output_dir='output_visualizations/examples', add_title=False, versions=['v0', 'v1','v9'], normalisize=False)
+
+
+    # plot iss 1
+    plot_segs('T1W_FS_C', 'OS_000094_02', output_dir='output_visualizations/examples', add_title=False, versions=['v9','v1'], normalisize=False)
+    plot_segs('T1W_FS_C', 'OS_000061_01', output_dir='output_visualizations/examples', add_title=False, versions=['v9', 'v1'], normalisize=False, clip=False)
 

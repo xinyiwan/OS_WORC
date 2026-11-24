@@ -300,37 +300,39 @@ def main():
     plot_roc_curves(
         csv_files=csv_files,
         labels=labels,
-        output_path='multiple_roc_comparison.png',
+        output_path='multiple_roc_comparison_tp1_combined.png',
         title='(A)',
         # colors=['orange', 'blue', 'green'],
         show_crosshairs=True  # Show light gray crosshair lines at each point
     )
 
-    dl_csv_files = [
-        '/projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC_res/WORC_T1W_v1/Evaluation/ROC_all_0.csv',
-        '/projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC_res/WORC_T1W_FS_C_v1/Evaluation/ROC_all_0.csv',
-        '/projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC_res/WORC_T2W_FS_v1/Evaluation/ROC_all_0.csv',
-        '/projects/0/prjs1425/Osteosarcoma_WORC/OS_CNN_res/pretrain/T1W/roc_curve_ci.csv',
-        '/projects/0/prjs1425/Osteosarcoma_WORC/OS_CNN_res/pretrain/T1W_FS_C/roc_curve_ci.csv',
-        '/projects/0/prjs1425/Osteosarcoma_WORC/OS_CNN_res/pretrain/T2W_FS/roc_curve_ci.csv'
-    ]
-    dl_labels = [
-        'ML | T1W-FS-CE',
-        'ML | T1W',
-        'ML | T2W-FS',
-        'DL | T1W-FS-CE',
-        'DL | T1W',
-        'DL | T2W-FS',
-    ]
+    # dl_csv_files = [
+    #     # '/projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC_res/WORC_cli_info_only/Evaluation/ROC_all_0.csv',
+    #     '/projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC_res/WORC_T1W_v1/Evaluation/ROC_all_0.csv',
+    #     '/projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC_res/WORC_T1W_FS_C_v1/Evaluation/ROC_all_0.csv',
+    #     '/projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC_res/WORC_T2W_FS_v1/Evaluation/ROC_all_0.csv',
+    #     '/projects/0/prjs1425/Osteosarcoma_WORC/OS_CNN_res/pretrain/T1W/roc_curve_ci.csv',
+    #     '/projects/0/prjs1425/Osteosarcoma_WORC/OS_CNN_res/pretrain/T1W_FS_C/roc_curve_ci.csv',
+    #     '/projects/0/prjs1425/Osteosarcoma_WORC/OS_CNN_res/pretrain/T2W_FS/roc_curve_ci.csv'
+    # ]
+    # dl_labels = [
+    #     # 'ML | Clinical model',
+    #     'ML | T1W-FS-CE',
+    #     'ML | T1W',
+    #     'ML | T2W-FS',
+    #     'DL | T1W-FS-CE',
+    #     'DL | T1W',
+    #     'DL | T2W-FS',
+    # ]
 
-    plot_roc_curves(
-        csv_files=dl_csv_files,
-        labels=dl_labels,
-        output_path='multiple_roc_comparison_DL.png',
-        title='(B)',
-        colors = ['blue',  'green', 'orange', 'cornflowerblue',  'lime', 'yellow'],
-        show_crosshairs=True  # Show light gray crosshair lines at each point
-    )
+    # plot_roc_curves(
+    #     csv_files=dl_csv_files,
+    #     labels=dl_labels,
+    #     output_path='multiple_roc_comparison_imaging_only.png',
+    #     title='(A)',
+    #     colors = ['blue',  'green', 'orange', 'cornflowerblue',  'lime', 'yellow'],
+    #     show_crosshairs=True  # Show light gray crosshair lines at each point
+    # )
 
 
 
