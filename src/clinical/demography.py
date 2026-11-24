@@ -201,9 +201,14 @@ def generate_summary_table_by_response(df, variables, response_column='Huvos'):
     return summary_df
 
 def main():
-    data_dir = '/projects/0/prjs1425/shark/clinical_features/osteosarcoma_t.csv'
-    included_df = get_clean_data(data_dir)
+    # data_dir = '/gpfs/work1/0/prjs1425/shark/clinical_features/osteosarcoma_t_correct_size.csv'
+    # included_df = get_clean_data(data_dir)
     
+    # manually added included_df
+    included_df = pd.read_csv('/gpfs/work1/0/prjs1425/shark/preprocessing/clinical_analysis/included_pid_full_cli_info_loc_scancenter.csv')
+    included_df['Age_Start'] = included_df['Age_Start'].str.replace(',', '.').astype(float).astype(int)
+    included_df = included_df.rename(columns={'geslacht': 'sex'})
+
     variables = ['Age_Start', 'sex', 'pres_sympt', 
                  'Location_extremity_no_extremity', 
                  'Diagnosis_high',
@@ -211,6 +216,7 @@ def main():
                  'Distant_meta_pres',
                  'Size_primary_tumor', 
                  'CTX_pre_op_new',
+                 'scan_center',
                  'Huvos']
         
     data = included_df[variables]
@@ -223,7 +229,7 @@ def main():
     summary_table_age = generate_summary_table_by_age(data, variables)
     print("Summary by Age Groups:")
     print(summary_table_age)
-    save_path_age = '/projects/0/prjs1425/shark/preprocessing/clinical_analysis/demo/demo_by_age.csv'
+    save_path_age = '/gpfs/work1/0/prjs1425/shark/preprocessing/clinical_analysis/demo/demo_by_age_aug18.csv'
     summary_table_age.to_csv(save_path_age, index=False)
 
     
@@ -231,7 +237,7 @@ def main():
     summary_table_response = generate_summary_table_by_response(data, variables)
     print("\nSummary by Response Groups:")
     print(summary_table_response)
-    save_path_response = '/projects/0/prjs1425/shark/preprocessing/clinical_analysis/demo/demo_by_response.csv'
+    save_path_response = '/gpfs/work1/0/prjs1425/shark/preprocessing/clinical_analysis/demo/demo_by_response_aug18.csv'
     summary_table_response.to_csv(save_path_response, index=False)
 
 if __name__ == "__main__":
