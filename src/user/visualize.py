@@ -1,6 +1,7 @@
-import pandas as pd 
+import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 import os, glob
 import numpy as np
 from scipy import stats
@@ -37,7 +38,7 @@ def visualize(task):
 
     # plot
     # Set up the style
-    sns.set(style="whitegrid")
+    # sns.set(style="whitegrid")
     plt.figure(figsize=(15, 10))
 
     # Create a melted DataFrame for easier plotting with seaborn
@@ -110,9 +111,9 @@ def visualize(task):
 
     plt.tight_layout()
     if task == 'dice_0':
-        plt.suptitle('Segmentation Metrics - V0 - V2', fontsize=12, fontweight='bold', y=1.02)
+        plt.suptitle('Segmentation Metrics - V1 - V3', fontsize=12, fontweight='bold', y=1.02)
     if task == 'dice':
-        plt.suptitle('Segmentation Metrics - V1 - V2', fontsize=12, fontweight='bold', y=1.02)
+        plt.suptitle('Segmentation Metrics - V2 - V3', fontsize=12, fontweight='bold', y=1.02)
 
     plt.savefig(f'/projects/0/prjs1425/shark/preprocessing/dice_analysis/{task}.png', 
         bbox_inches='tight', dpi=300, facecolor='white')
@@ -122,59 +123,83 @@ def visualize(task):
 
 
 
-def plot_selected_metrics(combined_df, task):
-    sns.set(style="whitegrid")
+def plot_selected_metrics(df_0, df_1):
+    # sns.set(style="whitegrid")
     metric_columns = ['dice', 'hd95', 'precision', 'recall']
-    y_limits = {
-        'dice': [0, 1],
-        'precision': [0, 1],
-        'recall': [0, 1],
-        'hd95': [0, 30],
+    metric_display = {
+        'dice': 'DSC',
+        'hd95': 'HD95 (mm)',
+        'precision': 'Precision',
+        'recall': 'Recall',
     }
+    y_limits = {
+        'dice': [0, 1.1],
+        'precision': [0, 1.1],
+        'recall': [0, 1.1],
+        'hd95': [0, 40],
+    }
+    group_labels = ['V1-V3', 'V2-V3']
+    group_colors = ['lightblue', 'lightgreen']
 
     fig, axes = plt.subplots(2, 2, figsize=(12, 10))
     axes = axes.flatten()
 
     for i, metric in enumerate(metric_columns):
         ax = axes[i]
-        data = combined_df[metric].dropna()
+        data_0 = df_0[metric].dropna()
+        data_1 = df_1[metric].dropna()
 
-        boxplot = ax.boxplot(data, patch_artist=True)
-        boxplot['boxes'][0].set_facecolor('lightblue')
-        boxplot['medians'][0].set_color('red')
-        boxplot['medians'][0].set_linewidth(2)
-        boxplot['whiskers'][0].set_color('black')
-        boxplot['whiskers'][1].set_color('black')
-        boxplot['caps'][0].set_color('black')
-        boxplot['caps'][1].set_color('black')
-        boxplot['fliers'][0].set_markerfacecolor('red')
-        boxplot['fliers'][0].set_markeredgecolor('red')
-        boxplot['fliers'][0].set_alpha(0.6)
+        boxplot = ax.boxplot(
+            [data_0, data_1], patch_artist=True, labels=group_labels,
+            showmeans=False, meanline=False,
+        )
+        for box, color in zip(boxplot['boxes'], group_colors):
+            box.set_facecolor(color)
+            box.set_edgecolor('black')
+        for median in boxplot['medians']:
+            median.set_visible(False)
+        for whisker in boxplot['whiskers']:
+            whisker.set_color('black')
+        for cap in boxplot['caps']:
+            cap.set_color('black')
+        for flier in boxplot['fliers']:
+            flier.set_marker('o')
+            flier.set_markersize(3)
+            flier.set_markerfacecolor('gray')
+            flier.set_markeredgecolor('gray')
+            flier.set_alpha(0.25)
 
         if metric in y_limits:
             ax.set_ylim(y_limits[metric])
 
-        mean_val = data.mean()
-        median_val = data.median()
-        ax.axhline(mean_val, color='green', linestyle='--', alpha=0.7, label=f'Mean: {mean_val:.2f}')
+        # mean_0, median_0 = data_0.mean(), data_0.median()
+        # mean_1, median_1 = data_1.mean(), data_1.median()
 
-        stats_text = f'N: {len(data)}\nMean: {mean_val:.2f}\nMedian: {median_val:.2f}'
-        ax.text(0.95, 0.95, stats_text, transform=ax.transAxes,
-                ha='right', va='top', fontsize=9,
-                bbox=dict(boxstyle='round', facecolor='white', alpha=0.9))
+        # stats_text = (
+        #     f"{group_labels[0]}  N={len(data_0)}  Mean={mean_0:.2f}  Median={median_0:.2f}\n"
+        #     f"{group_labels[1]}  N={len(data_1)}  Mean={mean_1:.2f}  Median={median_1:.2f}"
+        # )
+        # ax.text(0.95, 0.95, stats_text, transform=ax.transAxes,
+        #         ha='right', va='top', fontsize=9,
+        #         bbox=dict(boxstyle='round', facecolor='white', alpha=0.9))
 
-        ax.set_title(f'{metric.upper()} Distribution', fontweight='bold', fontsize=12)
+        # legend_handles = [
+        #     Line2D([0], [0], color='red', linewidth=2, label='Median'),
+        #     Line2D([0], [0], color='blue', linewidth=2, linestyle='--', label='Mean'),
+        # ]
+        # ax.legend(handles=legend_handles, loc='lower right', fontsize=9)
+
+        ax.set_title(f'{metric_display[metric]} Distribution', fontweight='bold', fontsize=12)
         ax.set_ylabel('Value', fontsize=10)
         ax.grid(True, alpha=0.3)
-        ax.legend()
 
     plt.tight_layout()
-    if task == 'dice_0':
-        plt.suptitle('Segmentation Metrics - V0 - V2', fontsize=14, fontweight='bold', y=1.02)
-    if task == 'dice':
-        plt.suptitle('Segmentation Metrics - V1 - V2', fontsize=14, fontweight='bold', y=1.02)
+    plt.suptitle(
+        'Quality assessment of segmentations at different stages in the interactive workflow',
+        fontsize=14, fontweight='bold', y=1.02,
+    )
 
-    plt.savefig(f'/projects/0/prjs1425/shark/preprocessing/dice_analysis/{task}_selected.png',
+    plt.savefig('/projects/0/prjs1425/shark/preprocessing/dice_analysis/selected_metrics_comparison.png',
         bbox_inches='tight', dpi=300, facecolor='white')
     plt.show()
 
@@ -257,7 +282,7 @@ def create_comparison_table(df_0, df_1):
                 elif p_value < 0.05:
                     significance = "*"
                 
-                p_value_str = f"{p_value}{significance} ({test_used})"
+                p_value_str = f"{p_str}{significance} ({test_used})"
                 
             else:
                 p_value_str = "Insufficient data"
@@ -265,9 +290,9 @@ def create_comparison_table(df_0, df_1):
             # Add to comparison data
             comparison_data.append({
                 'Metric': metric.upper(),
-                'V0-V2': result_0,
-                'V1-V2': result_1,
-                'Difference (V1-V2 - V0-V2)': f"{diff:.2f} ({diff_pct:.1f}%)" if not np.isnan(diff_pct) else f"{diff:.2f}",
+                'V1-V3': result_0,
+                'V2-V3': result_1,
+                'Difference (V2-V3 - V1-V3)': f"{diff:.2f} ({diff_pct:.1f}%)" if not np.isnan(diff_pct) else f"{diff:.2f}",
                 'P-value': p_value_str
             })
     
@@ -281,7 +306,7 @@ def create_comparison_table(df_0, df_1):
     
     # Display the table
     print("\n" + "="*120)
-    print("METRICS COMPARISON: V0-V2 vs V1-V2 (with statistical tests)")
+    print("METRICS COMPARISON: V1-V3 vs V2-V3 (with statistical tests)")
     print("="*120)
     print(comparison_df.to_string(index=False))
     print("="*120)
@@ -299,9 +324,9 @@ def create_comparison_table(df_0, df_1):
         p_str = row['P-value']
         if 'p < 0.001' in p_str or ('p =' in p_str and any(marker in p_str for marker in ['*', '**', '***'])):
             metric = row['Metric']
-            v0_val = row['V0-V2'].split(' (n=')[0]
-            v1_val = row['V1-V2'].split(' (n=')[0]
-            diff_info = row['Difference (V1-V2 - V0-V2)']
+            v0_val = row['V1-V3'].split(' (n=')[0]
+            v1_val = row['V2-V3'].split(' (n=')[0]
+            diff_info = row['Difference (V2-V3 - V1-V3)']
             
             # Extract just the p-value number for sorting
             if 'p < 0.001' in p_str:
@@ -314,8 +339,8 @@ def create_comparison_table(df_0, df_1):
             
             significant_results.append({
                 'Metric': metric,
-                'V0-V2': v0_val,
-                'V1-V2': v1_val,
+                'V1-V3': v0_val,
+                'V2-V3': v1_val,
                 'Difference': diff_info,
                 'P-value': p_str,
                 'p_num': p_num
@@ -330,8 +355,8 @@ def create_comparison_table(df_0, df_1):
         for result in significant_results:
             summary_data.append({
                 'Metric': result['Metric'],
-                'V0-V2': result['V0-V2'],
-                'V1-V2': result['V1-V2'],
+                'V1-V3': result['V1-V3'],
+                'V2-V3': result['V2-V3'],
                 'Difference': result['Difference'],
                 'P-value': result['P-value']
             })
@@ -350,8 +375,7 @@ if __name__ == "__main__":
     df_0 = visualize('dice_0')
     df_1 = visualize('dice')
 
-    plot_selected_metrics(df_0, 'dice_0')
-    plot_selected_metrics(df_1, 'dice')
+    plot_selected_metrics(df_0, df_1)
 
     # df_0['id'] = df_0['filename'].apply(lambda x: x.split('/')[6] if 'lkeb' in x else x.split('/')[7])
     # unique_ids_0, counts = np.unique(df_0.id.values.tolist(), return_counts=True)
