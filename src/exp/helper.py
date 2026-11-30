@@ -3,6 +3,10 @@ import pandas as pd
 import shutil
 from collections import Counter
 from clinical_feature import generate_clinical_features_bylist, modify_split_bypids
+from scanner_subset import get_pids_by_scanner
+# Image metadata with Manufacturer and Tesla per image.
+# NOTE: cluster path assumed to mirror the local copy; check it before running.
+MERGED_META = '/projects/0/prjs1425/shark/preprocessing/meta/merged_output.csv'
 CLINI_INFO = '/projects/0/prjs1425/Osteosarcoma_WORC/image_records/WORC_clinical_input.csv'
 # include location information
 CLINI_INFO_LOC = '/projects/0/prjs1425/Osteosarcoma_WORC/image_records/WORC_clinical_input_loc.csv'
@@ -217,13 +221,36 @@ def get_imgs_by_agegroup(modality, version, age_group, exp_name):
     
     return images_dict, segs_dict, exp_data_dir
 
-def get_imgs_by_subtype(modality, version, exp_name, subtype, col_name='Diagnosis_high'):
+def get_imgs_by_scanner(modality, version, exp_name, manufacturer='PHILIPS', tesla='1.5'):
     """
-    Filter images by diagnosis subtype.
+    Homogeneous sensitivity analysis: keep only patients whose images of
+    `modality` were acquired on `manufacturer` at `tesla` Tesla.
+
+    Patient selection is done in scanner_subset.get_pids_by_scanner; the
+    image and clinical files are then built the same way as the subtype
+    analyses (see get_imgs_by_subtype).
+
+    Returns the same tuple as get_imgs_by_subtype:
+        (images_dict, segs_dict, exp_data_dir)
+    """
+    included_pids = get_pids_by_scanner(modality, MERGED_META,
+                                        manufacturer=manufacturer, tesla=tesla)
+    print(f"{len(included_pids)} patients with {modality} on {manufacturer} at {tesla}T")
+    return get_imgs_by_subtype(modality, version, exp_name,
+                               subtype=None, included_pids=included_pids)
+
+def get_imgs_by_subtype(modality, version, exp_name, subtype=None, col_name='Diagnosis_high', included_pids=None):
+    """
+    Filter images by diagnosis subtype, or by an explicit list of patients.
+
     subtype = 'conventional': Diagnosis_high = 1 (conventional osteosarcoma)
+    included_pids: if given, these patient IDs are used directly and
+                   `subtype` is ignored (used by get_imgs_by_scanner).
     """
-    # Filter patients based on Diagnosis_high column
-    if subtype == 'conventional':
+    # Filter patients based on Diagnosis_high column, unless a list is given
+    if included_pids is not None:
+        print(f"Using {len(included_pids)} patients given directly")
+    elif subtype == 'conventional':
         included_pids = DATA_C[DATA_C[col_name] == 1]['Patient'].tolist()
     elif subtype == 'loc_prim_code':
         included_pids = DATA_C_LOC[DATA_C_LOC[col_name] == 2]['Patient'].tolist()

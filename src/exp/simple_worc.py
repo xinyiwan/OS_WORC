@@ -10,7 +10,7 @@ import pandas as pd
 import json
 import fastr
 import glob
-from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype
+from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner
 
 # Define the folder this script is in, so we can easily find the example data
 script_path = '/scratch-shared/xwan/Osteosarcoma/tmp'
@@ -60,6 +60,14 @@ def main(experiment_name, modality, version, mode, type, overfit=0):
         label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
         label_name = ['Huvosnew']
 
+    # Homogeneous sensitivity analysis: only patients whose images of this
+    # modality are from a Philips scanner at 1.5 T (see scanner_subset.py)
+    if type == 'Philips_1.5T':
+        images_dict, segs_dict, exp_data_dir = get_imgs_by_scanner(modality=modality, version=version, exp_name=type, manufacturer='PHILIPS', tesla='1.5')
+        imagedatadir = exp_data_dir
+        label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
+        label_name = ['Huvosnew']
+
         
 
     image_file_name = 'image.nii.gz'
@@ -81,7 +89,7 @@ def main(experiment_name, modality, version, mode, type, overfit=0):
     if (type == 'Children') or (type == 'AYA') or (type == 'Older_adults') \
         or (type == 'T1W+T1W_FS_C') or (type == 'T1W+T2W_FS') or \
         (type =='T2W_FS+T1W_FS_C') or (type == 'T1W+T1W_FS_C+T2W_FS') \
-        or (type == 'Conventional_OS') or (type == 'femur'):
+        or (type == 'Conventional_OS') or (type == 'femur') or (type == 'Philips_1.5T'):
         experiment._images_train.append(images_dict)
         experiment._segmentations_train.append(segs_dict) 
     else:
@@ -269,7 +277,7 @@ if __name__ == '__main__':
     parser.add_argument('--mode', type=int,
                         help='Mode to control the inclusion of clinical features')
     parser.add_argument('--label_type', type=str, default='Huvos',
-                        help='Huvos, WIR, Children, AYA, Older_adults')
+                        help='Huvos, WIR, Children, AYA, Older_adults, Conventional_OS, femur, Philips_1.5T')
     parser.add_argument('--overfit', type=int, default=0,
                         help='Whether to create overfit splits (1) or not (0)')
     args = parser.parse_args()
