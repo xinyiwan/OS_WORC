@@ -177,7 +177,15 @@ def editconfig(mode=0):
     mode 2 - only use semantic features
     mode 3 - histogram + semantic features
     mode 4 - wavalet and log features
-    
+    mode 5 - wavelet features only
+    mode 6 - small prespecified model: penalised logistic regression (L2) only,
+             with a small search space (see constrained_lr_overrides)
+    mode 7 - mode 6 + only shape and histogram features (small feature set)
+    mode 8 - mode 7 + ComBat harmonisation over the 'Manufacturer' batch
+             (needs a Manufacturer column in clinical_features_with_Huvos.csv)
+
+    Use modes 6-8 with --label_type Huvos. The label and data are unchanged;
+    only the WORC configuration is restricted.
     """
 
     overrides = {
@@ -260,7 +268,89 @@ def editconfig(mode=0):
             'wavelet_features': 'True',
             'log_features': 'False',
         }
+
+    # Modes 6-8: small, prespecified model (reviewer request)
+    if mode in (6, 7, 8):
+        # Restrict the search to penalised logistic regression
+        overrides.update(constrained_lr_overrides())
+    if mode in (7, 8):
+        # Only shape and histogram features (original image, no wavelet/log)
+        groups = {g: 'False' for g in ALL_FEATURE_GROUPS}
+        groups['shape_features'] = 'True'
+        groups['histogram_features'] = 'True'
+        groups['original_features'] = 'True'
+        overrides['SelectFeatGroup'] = groups
+    if mode == 8:
+        # ComBat harmonisation: 'Manufacturer' must be a column in the label
+        # file (clinical_features_with_Huvos.csv) for the experiment folder.
+        overrides['General']['ComBat'] = 'True'
+        overrides['ComBat'] = {
+            'language': 'python',
+            'batch': 'Manufacturer',
+            'mod': '[]',
+            'par': '1',
+            'eb': '1',
+            'per_feature': '0',
+            'excluded_features': 'sf_, of_, semf_, pf_',
+        }
     return overrides
+
+
+# All feature groups WORC can select (used to switch groups off)
+ALL_FEATURE_GROUPS = [
+    'shape_features', 'histogram_features', 'orientation_features',
+    'texture_Gabor_features', 'texture_GLCM_features', 'texture_GLDM_features',
+    'texture_GLCMMS_features', 'texture_GLRLM_features', 'texture_GLSZM_features',
+    'texture_GLDZM_features', 'texture_NGTDM_features', 'texture_NGLDM_features',
+    'texture_LBP_features', 'dicom_features', 'semantic_features',
+    'coliage_features', 'vessel_features', 'phase_features', 'fractal_features',
+    'location_features', 'rgrd_features', 'wavelet_features', 'log_features',
+]
+
+
+def constrained_lr_overrides():
+    """
+    WORC settings that restrict the search to one simple model.
+
+    Idea: the default WORC search tries 5+ classifiers, many feature selection
+    methods and about 1000 pipelines. With 50-75 training cases per fold this
+    invites overfitting, so here:
+      - only logistic regression is tried, with L2 penalty (lbfgs solver);
+        the only searched parameter is the regularisation strength (LRC);
+      - optional steps are switched off ('Use' = 0.0), so no feature selection
+        by statistical test, PCA, Lasso/RF or RFE;
+      - imputation uses the mean only; no resampling;
+      - 100 search iterations instead of 1000.
+
+    Note: 'Use' values are the chance that a step is used in the random search,
+    so 0.0 means never used. LRC is sampled uniformly over (loc, loc + scale).
+    """
+    return {
+        'Classification': {
+            'classifiers': 'LR',
+            'LRpenalty': 'l2',
+            'LR_solver': 'lbfgs',
+        },
+        'Imputation': {
+            'use': 'True',
+            'strategy': 'mean',
+        },
+        'Featsel': {
+            'Variance': '1.0',          # always drop near-constant features
+            'GroupwiseSearch': 'False',  # use all selected feature groups
+            'SelectFromModel': '0.0',
+            'UsePCA': '0.0',
+            'StatisticalTestUse': '0.0',
+            'ReliefUse': '0.0',
+            'RFE': '0.0',
+        },
+        'Resampling': {
+            'Use': '0.0',
+        },
+        'HyperOptimization': {
+            'N_iterations': '100',
+        },
+    }
         
 
 
