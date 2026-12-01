@@ -108,7 +108,28 @@ def add_batch_column(label_csv, meta_csv, column='Manufacturer'):
     return labels
 
 
-def get_pids_by_scanner(modality, meta_csv, manufacturer='PHILIPS', tesla='1.5'):
+# Study description that marks an image as external (received from another
+# centre). Applies to every vendor, so Philips and Siemens external images
+# are both external.
+EXTERNAL_STUDY_DESCRIPTION = 'Fotomateriaal van extern'
+
+
+def get_external_flags(labels_csv):
+    """
+    Return {(Experiment, Scan): is_external} from the mapped labels file.
+
+    An image is external when its study_description is
+    EXTERNAL_STUDY_DESCRIPTION. Keys match the Experiment and Scan columns of
+    merged_output.csv, so the flag can be looked up per image.
+    """
+    with open(labels_csv, newline='', encoding='utf-8-sig', errors='replace') as f:
+        return {(r['Experiment'].strip(), r['Scan'].strip()):
+                r['study_description'].strip() == EXTERNAL_STUDY_DESCRIPTION
+                for r in csv.DictReader(f)}
+
+
+def get_pids_by_scanner(modality, meta_csv, manufacturer='PHILIPS', tesla='1.5',
+                        labels_csv=None, exclude_external=False):
     """
     Return the patient IDs whose images of `modality` are all acquired on
     `manufacturer` at `tesla` Tesla.
@@ -124,6 +145,13 @@ def get_pids_by_scanner(modality, meta_csv, manufacturer='PHILIPS', tesla='1.5')
         'PHILIPS' matches both 'PHILIPS MEDICAL SYSTEMS' and 'PHILIPS HEALTHCARE'.
     tesla : str
         Field strength as written in the file, e.g. '1.5'.
+    labels_csv : str
+        Path to the mapped labels file (study_description). Needed when
+        exclude_external is True.
+    exclude_external : bool
+        If True, an image counts as a match only when it is not external.
+        A patient is kept only if all of their images match (so one external
+        image removes the patient).
 
     Returns
     -------
@@ -131,6 +159,10 @@ def get_pids_by_scanner(modality, meta_csv, manufacturer='PHILIPS', tesla='1.5')
         Sorted patient IDs (Subject column). Patients without any included
         image of this modality are not returned.
     """
+    if exclude_external and labels_csv is None:
+        raise ValueError('exclude_external=True needs labels_csv.')
+    external = get_external_flags(labels_csv) if exclude_external else {}
+
     with open(meta_csv, newline='', encoding='utf-8-sig', errors='replace') as f:
         rows = list(csv.DictReader(f))
 
@@ -145,6 +177,11 @@ def get_pids_by_scanner(modality, meta_csv, manufacturer='PHILIPS', tesla='1.5')
         subject = r['Subject'].strip()
         matches = (manufacturer.upper() in r['Manufacturer'].upper()
                    and r['Tesla'].strip() == tesla)
+        if exclude_external:
+            key = (r['Experiment'].strip(), r['Scan'].strip())
+            if key not in external:
+                raise ValueError(f'No label row for {key}; check the mapped labels file.')
+            matches = matches and not external[key]
         all_match[subject] = all_match.get(subject, True) and matches
 
     return sorted(pid for pid, ok in all_match.items() if ok)

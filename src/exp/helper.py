@@ -7,6 +7,9 @@ from scanner_subset import get_pids_by_scanner
 # Image metadata with Manufacturer and Tesla per image.
 # NOTE: cluster path assumed to mirror the local copy; check it before running.
 MERGED_META = '/projects/0/prjs1425/shark/preprocessing/meta/merged_output.csv'
+# Mapped labels with study_description (used to flag external images).
+# NOTE: cluster path is a guess that mirrors the local copy; check it before running.
+MAPPED_LABELS = '/projects/0/prjs1425/shark/image_records/Osteo_Sarcoma_xnatsort_20250319_0707_0922_mapped_labels.csv'
 CLINI_INFO = '/projects/0/prjs1425/Osteosarcoma_WORC/image_records/WORC_clinical_input.csv'
 # include location information
 CLINI_INFO_LOC = '/projects/0/prjs1425/Osteosarcoma_WORC/image_records/WORC_clinical_input_loc.csv'
@@ -221,10 +224,13 @@ def get_imgs_by_agegroup(modality, version, age_group, exp_name):
     
     return images_dict, segs_dict, exp_data_dir
 
-def get_imgs_by_scanner(modality, version, exp_name, manufacturer='PHILIPS', tesla='1.5'):
+def get_imgs_by_scanner(modality, version, exp_name, manufacturer='PHILIPS', tesla='1.5',
+                       exclude_external=False):
     """
     Homogeneous sensitivity analysis: keep only patients whose images of
     `modality` were acquired on `manufacturer` at `tesla` Tesla.
+    With exclude_external=True, external images (study description, see
+    scanner_subset.EXTERNAL_STUDY_DESCRIPTION) also count as non-matching.
 
     Patient selection is done in scanner_subset.get_pids_by_scanner; the
     image and clinical files are then built the same way as the subtype
@@ -234,8 +240,11 @@ def get_imgs_by_scanner(modality, version, exp_name, manufacturer='PHILIPS', tes
         (images_dict, segs_dict, exp_data_dir)
     """
     included_pids = get_pids_by_scanner(modality, MERGED_META,
-                                        manufacturer=manufacturer, tesla=tesla)
-    print(f"{len(included_pids)} patients with {modality} on {manufacturer} at {tesla}T")
+                                        manufacturer=manufacturer, tesla=tesla,
+                                        labels_csv=MAPPED_LABELS,
+                                        exclude_external=exclude_external)
+    label = ' and not external' if exclude_external else ''
+    print(f"{len(included_pids)} patients with {modality} on {manufacturer} at {tesla}T{label}")
     return get_imgs_by_subtype(modality, version, exp_name,
                                subtype=None, included_pids=included_pids)
 
