@@ -282,9 +282,12 @@ def editconfig(mode=0):
         groups['original_features'] = 'True'
         overrides['SelectFeatGroup'] = groups
     if mode == 9:
-        # Same as mode 7, but only features extracted by PyRadiomics
-        # (the PREDICT 3D shape features are NaN, see the feature QC notes)
+        # Same as mode 7, but only features extracted by PyRadiomics.
+        # PyRadiomics output here has no histogram (first-order) features
+        # (extract_firstorder = False), so histogram is switched off to match.
+        # The PREDICT 3D shape features are NaN, see the feature QC notes.
         overrides['SelectFeatGroup']['toolbox'] = 'PyRadiomics'
+        overrides['SelectFeatGroup']['histogram_features'] = 'False'
     if mode == 8:
         # ComBat harmonisation: 'Manufacturer' must be a column in the label
         # file (clinical_features_with_Huvos.csv) for the experiment folder.
