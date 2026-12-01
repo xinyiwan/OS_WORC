@@ -52,8 +52,54 @@ Modes 6 to 9 are the reviewer-requested sanity checks. Use them with `--label_ty
 - Paths to the cluster data are set at the top of `helper.py` (`MERGED_META`, `CLINI_INFO`).
   Check them before running on a new machine.
 
+## Clinical-only baseline on the dummy images (`--dummy_subjects_from`)
+
+The clinical-only baseline uses the shared `dummy` folder (one dummy image and
+mask per subject). To compare it with an imaging model, it can be run on the
+same subjects as that modality:
+
+```
+python simple_worc.py --exp_name baseline_T1W --modality dummy --version v0 \
+    --mode 1 --label_type Huvos --dummy_subjects_from T1W
+```
+
+- Subjects are those with a complete image + mask in `exp_data/<MOD>/<version>`
+  (T1W: 101, T2W_FS: 86, T1W_FS_C: 78 locally), restricted to those with a dummy image.
+- The clinical and split files are written to `exp_data/dummy_<MOD>/<version>`.
+  The shared `exp_data/dummy/<version>` folder is not changed.
+- Only with `--label_type Huvos`; not with `--combat 1` or `--features_dir`.
+
 ## Results
 
 Results are in `WORC_<exp_name>` under the WORC output folder:
 `performance_all_0.json` (AUC and other statistics), `Features/` (per-image features) and
 `config_all_0.ini` (the exact settings used for the run).
+
+## ComBat without WORC's ComBat node (current workaround)
+
+WORC's built-in ComBat (`--combat 1`) fails while building the network on the
+cluster, so the harmonisation is done before WORC instead:
+
+1. Harmonise the feature files of a finished WORC run (all included images, as WORC does):
+   ```
+   python harmonise_features.py \
+       --feat_dir /projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC_res/WORC_cli_T1W_FS_C_v1/Features \
+       --out_dir  /projects/0/prjs1425/Osteosarcoma_WORC/harmonised/T1W_FS_C_v1 \
+       --meta     /projects/0/prjs1425/shark/preprocessing/meta/merged_output.csv
+   ```
+   The output folder gets one `features.hdf5` per image and a `harmonisation_summary.json`.
+2. Run WORC on the harmonised features, with no `--combat` flag:
+   ```
+   python simple_worc.py --exp_name LR_combat_pre --modality T1W_FS_C --version v1 \
+       --mode 1 --label_type Huvos --features_dir /projects/0/prjs1425/Osteosarcoma_WORC/harmonised/T1W_FS_C_v1
+   ```
+
+`--features_dir` and `--combat 1` cannot be used together.
+
+Notes:
+- The harmonisation uses the same algorithm and settings as WORC's ComBat, but the
+  step itself is outside WORC. It is tested on local feature files only.
+- Features with NaN, and the excluded shape/semantic/phase features with NaN, are
+  removed from the output. The summary lists them.
+- The feature-only run has not been tested on the cluster yet. Check that WORC
+  finds all the images and that the labels match.

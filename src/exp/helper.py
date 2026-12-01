@@ -667,6 +667,61 @@ def get_imgs_by_mrigroup(modalities, version, exp_name):
 
 
 
+EXP_DATA_ROOT = '/projects/0/prjs1425/Osteosarcoma_WORC/exp_data'
+DUMMY_DATA_ROOT = os.path.join(EXP_DATA_ROOT, 'dummy')
+
+
+def get_dummy_imgs_by_modality(source_modality, version, exp_name):
+    """
+    Clinical-only baseline on the dummy images, restricted to the subjects
+    that have source_modality (e.g. 'T1W', 'T2W_FS', 'T1W_FS_C') in this version.
+
+    Every subject's dummy image and mask are the same files, so only the
+    subject list changes. The clinical and split files are written to
+    exp_data/<exp_name>/<version>; the shared dummy folder is not modified.
+    """
+    image_file_name = 'image.nii.gz'
+    segmentation_file_name = 'mask.nii.gz'
+
+    # Subjects with a complete image + mask in the source modality
+    source_dir = os.path.join(EXP_DATA_ROOT, source_modality, version)
+    source_pids = set()
+    for img_path in glob.glob(os.path.join(source_dir, '*', image_file_name)):
+        if not os.path.exists(img_path.replace(image_file_name, segmentation_file_name)):
+            continue
+        patient_dir = os.path.basename(os.path.dirname(img_path))
+        # Remove the trailing _01, _02, etc. to get the subject ID
+        source_pids.add(patient_dir[:-3] if '_' in patient_dir else patient_dir)
+
+    # Keep only subjects that also have a dummy image in this version
+    dummy_dir = os.path.join(DUMMY_DATA_ROOT, version)
+    dummy_pids = sorted(pid for pid in source_pids
+                        if os.path.exists(os.path.join(dummy_dir, pid, image_file_name)))
+    skipped = sorted(source_pids - set(dummy_pids))
+
+    print(f"Subjects with {source_modality} ({version}): {len(source_pids)}; "
+          f"with a dummy image: {len(dummy_pids)}")
+    if skipped:
+        print(f"Warning: {len(skipped)} subjects have no dummy image and are skipped: {skipped}")
+    if not dummy_pids:
+        raise ValueError(f'No dummy images found for the subjects of {source_modality} ({version}).')
+
+    images_dict = {}
+    segs_dict = {}
+    for pid in dummy_pids:
+        images_dict[pid] = os.path.join(dummy_dir, pid, image_file_name)
+        segs_dict[pid] = os.path.join(dummy_dir, pid, segmentation_file_name)
+
+    # Same clinical and split files as the other subgroups, for these subjects only
+    exp_data_dir = os.path.join(EXP_DATA_ROOT, exp_name, version)
+    os.makedirs(exp_data_dir, exist_ok=True)
+    generate_clinical_features_bylist(pid_list=dummy_pids, save_path=exp_data_dir)
+    modify_split_bypids(pid_list=dummy_pids, excel_file_path=DEFAULT_SPLITS,
+                        save_path=exp_data_dir, level='subject')
+
+    return images_dict, segs_dict, exp_data_dir
+
+
 # Categorize ages into groups
 def categorize_age(age):
     if age < 16:

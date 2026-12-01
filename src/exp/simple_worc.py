@@ -10,7 +10,7 @@ import pandas as pd
 import json
 import fastr
 import glob
-from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner, MERGED_META
+from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner, get_dummy_imgs_by_modality, MERGED_META
 from scanner_subset import add_batch_column
 
 # Define the folder this script is in, so we can easily find the example data
@@ -19,8 +19,12 @@ script_path = '/scratch-shared/xwan/Osteosarcoma/tmp'
 # Determine whether you would like to use WORC for binary_classification,
 modus = 'binary_classification'
 
-def main(experiment_name, modality, version, mode, type, overfit=0, combat=0):
+def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, features_dir=None, dummy_from=None):
     """Execute WORC Tutorial experiment."""
+    if features_dir and combat == 1:
+        raise ValueError('Use either --features_dir (features already harmonised) or --combat 1 (WORC ComBat), not both.')
+    if dummy_from and (type != 'Huvos' or combat == 1 or features_dir):
+        raise ValueError('--dummy_subjects_from only works with --label_type Huvos, and not with --combat 1 or --features_dir.')
     print(f"Running in folder: {script_path}.")
     # ---------------------------------------------------------------------------
     # Input
@@ -69,7 +73,14 @@ def main(experiment_name, modality, version, mode, type, overfit=0, combat=0):
         label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
         label_name = ['Huvosnew']
 
-        
+    # Clinical-only baseline: dummy images for the subjects of one modality
+    # (e.g. T1W), so the baseline has the same subjects as that imaging model.
+    if dummy_from:
+        images_dict, segs_dict, exp_data_dir = get_dummy_imgs_by_modality(
+            source_modality=dummy_from, version=version, exp_name=f'dummy_{dummy_from}')
+        imagedatadir = exp_data_dir
+        label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
+        label_name = ['Huvosnew']
 
     # ComBat: add the manufacturer as the batch column of the label file.
     # Done here so the column always matches merged_output.csv for this run.
@@ -91,8 +102,16 @@ def main(experiment_name, modality, version, mode, type, overfit=0, combat=0):
     # ---------------------------------------------------------------------------
     experiment = SimpleWORC(experiment_name)
 
-    # Add dummy images from the directory   
-    if (type == 'Children') or (type == 'AYA') or (type == 'Older_adults') \
+    # Features: if --features_dir is given, WORC reads precomputed (harmonised)
+    # feature files instead of images. This is how ComBat is run without
+    # WORC's ComBat node (see harmonise_features.py).
+    if features_dir:
+        experiment.features_from_this_directory(features_dir,
+                                                feature_file_name='features.hdf5',
+                                                glob='*/',
+                                                is_training=True)
+    # Add dummy images from the directory
+    elif dummy_from or (type == 'Children') or (type == 'AYA') or (type == 'Older_adults') \
         or (type == 'T1W+T1W_FS_C') or (type == 'T1W+T2W_FS') or \
         (type =='T2W_FS+T1W_FS_C') or (type == 'T1W+T1W_FS_C+T2W_FS') \
         or (type == 'Conventional_OS') or (type == 'femur') or (type == 'Philips_1.5T'):
@@ -388,8 +407,12 @@ if __name__ == '__main__':
                         help='Huvos, WIR, Children, AYA, Older_adults, Conventional_OS, femur, Philips_1.5T')
     parser.add_argument('--overfit', type=int, default=0,
                         help='Whether to create overfit splits (1) or not (0)')
+    parser.add_argument('--features_dir', type=str, default=None,
+                        help='Folder of precomputed feature files (one subfolder per image, each with features.hdf5), e.g. from harmonise_features.py. WORC then does not read images.')
     parser.add_argument('--combat', type=int, default=0,
                         help='Add ComBat harmonisation over Manufacturer (1) or not (0). Works with any mode.')
+    parser.add_argument('--dummy_subjects_from', type=str, default=None,
+                        help='Clinical-only baseline: run on the dummy images, using only the subjects of this modality (e.g. T1W, T2W_FS, T1W_FS_C). Use with --label_type Huvos.')
     args = parser.parse_args()
     
     # print parsed arguments
@@ -402,4 +425,5 @@ if __name__ == '__main__':
     print(f"ComBat: {args.combat}")
 
     main(experiment_name=args.exp_name, modality=args.modality, version=args.version,
-            mode=args.mode, type=args.label_type, overfit=args.overfit, combat=args.combat)
+            mode=args.mode, type=args.label_type, overfit=args.overfit, combat=args.combat,
+            features_dir=args.features_dir, dummy_from=args.dummy_subjects_from)
