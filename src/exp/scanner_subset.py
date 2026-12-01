@@ -15,6 +15,86 @@ Homogeneity rule (per patient and modality):
     either only matching or only non-matching images per modality.
 """
 import csv
+import os
+import re
+
+
+def vendor_of(manufacturer_text):
+    """
+    Map a raw DICOM Manufacturer string to a vendor name.
+    'PHILIPS MEDICAL SYSTEMS' and 'PHILIPS HEALTHCARE' -> 'PHILIPS'
+    'SIEMENS' -> 'SIEMENS', 'GE MEDICAL SYSTEMS' -> 'GE'
+    Anything else is returned upper-cased with spaces replaced by '_'.
+    """
+    text = manufacturer_text.strip().upper()
+    if 'PHILIPS' in text:
+        return 'PHILIPS'
+    if 'SIEMENS' in text:
+        return 'SIEMENS'
+    if re.match(r'^GE\b', text):
+        return 'GE'
+    return text.replace(' ', '_')
+
+
+def get_manufacturer_by_subject(meta_csv):
+    """
+    Return {Subject: vendor} for all included images in merged_output.csv.
+
+    Raises ValueError if a subject has images from more than one vendor,
+    because the batch label for ComBat must be one value per patient.
+    """
+    with open(meta_csv, newline='', encoding='utf-8-sig', errors='replace') as f:
+        rows = [r for r in csv.DictReader(f) if r['included'].strip().lower() == 'yes']
+
+    vendors = {}
+    for r in rows:
+        vendors.setdefault(r['Subject'].strip(), set()).add(vendor_of(r['Manufacturer']))
+
+    conflicts = {s: v for s, v in vendors.items() if len(v) > 1}
+    if conflicts:
+        raise ValueError(f'Subjects with more than one manufacturer: {conflicts}')
+    return {s: next(iter(v)) for s, v in vendors.items()}
+
+
+def add_batch_column(label_csv, meta_csv, column='Manufacturer'):
+    """
+    Add (or replace) a per-patient batch column in a label file, so that
+    WORC's ComBat step can use it as the batch variable.
+
+    label_csv : the file used as labels, e.g. clinical_features_with_Huvos.csv.
+                Must have a 'Patient' column. Patient IDs may be subject IDs
+                (OS_000001) or image-level IDs (OS_000001_01); the _NN suffix
+                is removed before matching.
+    meta_csv  : merged_output.csv with Manufacturer per image.
+
+    The file is rewritten in place. Raises ValueError if any patient in
+    label_csv has no manufacturer, because ComBat cannot handle missing batches.
+    """
+    import pandas as pd
+
+    labels = pd.read_csv(label_csv)
+    manufacturers = get_manufacturer_by_subject(meta_csv)
+
+    def subject_of(patient):
+        # 'OS_000001_01' -> 'OS_000001'. Keep only the OS_<digits> prefix,
+        # because subject IDs also end in digits.
+        text = str(patient).strip()
+        match = re.match(r'(OS_\d+)', text)
+        return match.group(1) if match else text
+
+    batch = labels['Patient'].map(lambda p: manufacturers.get(subject_of(p)))
+    missing = sorted(set(labels.loc[batch.isna(), 'Patient'].map(subject_of)))
+    if missing:
+        raise ValueError(f'No manufacturer found for: {missing}')
+
+    labels[column] = batch
+    tmp = label_csv + '.tmp'
+    labels.to_csv(tmp, index=False)
+    os.replace(tmp, label_csv)
+
+    counts = labels[column].value_counts().to_dict()
+    print(f'Added {column} to {label_csv}: {counts}')
+    return labels
 
 
 def get_pids_by_scanner(modality, meta_csv, manufacturer='PHILIPS', tesla='1.5'):

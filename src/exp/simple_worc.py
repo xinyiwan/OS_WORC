@@ -10,7 +10,8 @@ import pandas as pd
 import json
 import fastr
 import glob
-from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner
+from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner, MERGED_META
+from scanner_subset import add_batch_column
 
 # Define the folder this script is in, so we can easily find the example data
 script_path = '/scratch-shared/xwan/Osteosarcoma/tmp'
@@ -69,6 +70,11 @@ def main(experiment_name, modality, version, mode, type, overfit=0):
         label_name = ['Huvosnew']
 
         
+
+    # Mode 8 (ComBat): add the manufacturer as the batch column of the label file.
+    # Done here so the column always matches merged_output.csv for this run.
+    if mode == 8:
+        add_batch_column(label_file, MERGED_META, column='Manufacturer')
 
     image_file_name = 'image.nii.gz'
     segmentation_file_name = 'mask.nii.gz'
