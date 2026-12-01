@@ -38,7 +38,7 @@ Modes 6 to 9 are the reviewer-requested sanity checks. Use them with `--label_ty
 
 ## ComBat (`--combat 1`)
 
-- Harmonises features across the `Manufacturer` batch (`PHILIPS`, `SIEMENS`, `GE`).
+- Harmonises features across the `Manufacturer` batch: `PHILIPS` = 0, `SIEMENS` = 1, `GE` = 2 (numeric, since WORC requires numeric label columns).
 - Before the run, `scanner_subset.add_batch_column` writes a `Manufacturer` column into
   `clinical_features_with_Huvos.csv` for the modality folder, from `merged_output.csv`.
 - Shape features (`sf_`), other (`of_`), semantic (`semf_`) and phase (`pf_`) features are not harmonised.

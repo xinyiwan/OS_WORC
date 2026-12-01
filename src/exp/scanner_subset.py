@@ -19,6 +19,11 @@ import os
 import re
 
 
+# Numeric codes for the ComBat batch column. WORC requires numeric label
+# columns, so the vendor name cannot be written as text.
+BATCH_CODES = {'PHILIPS': 0, 'SIEMENS': 1, 'GE': 2}
+
+
 def vendor_of(manufacturer_text):
     """
     Map a raw DICOM Manufacturer string to a vendor name.
@@ -67,7 +72,9 @@ def add_batch_column(label_csv, meta_csv, column='Manufacturer'):
                 is removed before matching.
     meta_csv  : merged_output.csv with Manufacturer per image.
 
-    The file is rewritten in place. Raises ValueError if any patient in
+    The batch is written as a number (see BATCH_CODES: PHILIPS=0, SIEMENS=1,
+    GE=2), because WORC reads all label columns as numbers. The file is
+    rewritten in place. Raises ValueError if any patient in
     label_csv has no manufacturer, because ComBat cannot handle missing batches.
     """
     import pandas as pd
@@ -87,7 +94,11 @@ def add_batch_column(label_csv, meta_csv, column='Manufacturer'):
     if missing:
         raise ValueError(f'No manufacturer found for: {missing}')
 
-    labels[column] = batch
+    unknown = sorted(set(batch.dropna()) - set(BATCH_CODES))
+    if unknown:
+        raise ValueError(f'Unknown manufacturer(s): {unknown}. Add them to BATCH_CODES.')
+    # WORC reads every label column as a number, so store the numeric code
+    labels[column] = batch.map(BATCH_CODES)
     tmp = label_csv + '.tmp'
     labels.to_csv(tmp, index=False)
     os.replace(tmp, label_csv)
