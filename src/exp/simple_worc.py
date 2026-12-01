@@ -19,7 +19,7 @@ script_path = '/scratch-shared/xwan/Osteosarcoma/tmp'
 # Determine whether you would like to use WORC for binary_classification,
 modus = 'binary_classification'
 
-def main(experiment_name, modality, version, mode, type, overfit=0):
+def main(experiment_name, modality, version, mode, type, overfit=0, combat=0):
     """Execute WORC Tutorial experiment."""
     print(f"Running in folder: {script_path}.")
     # ---------------------------------------------------------------------------
@@ -71,9 +71,9 @@ def main(experiment_name, modality, version, mode, type, overfit=0):
 
         
 
-    # Mode 8 (ComBat): add the manufacturer as the batch column of the label file.
+    # ComBat: add the manufacturer as the batch column of the label file.
     # Done here so the column always matches merged_output.csv for this run.
-    if mode == 8:
+    if combat == 1:
         add_batch_column(label_file, MERGED_META, column='Manufacturer')
 
     image_file_name = 'image.nii.gz'
@@ -127,7 +127,7 @@ def main(experiment_name, modality, version, mode, type, overfit=0):
     experiment.add_evaluation()
 
     # Change the config for including clinical features or not
-    overrides = editconfig(mode=mode)
+    overrides = editconfig(mode=mode, combat=combat)
     experiment.add_config_overrides(overrides)
         
     # Run the experiment!
@@ -175,7 +175,7 @@ def main(experiment_name, modality, version, mode, type, overfit=0):
     for k, v in stats.items():
         print(f"\t {k} {v}.")
 
-def editconfig(mode=0):
+def editconfig(mode=0, combat=0):
 
     """
     mode 0 - no semantic features
@@ -187,8 +187,9 @@ def editconfig(mode=0):
     mode 6 - small prespecified model: penalised logistic regression (L2) only,
              with a small search space (see constrained_lr_overrides)
     mode 7 - mode 6 + only shape and histogram features (small feature set)
-    mode 8 - mode 7 + ComBat harmonisation over the 'Manufacturer' batch
-             (needs a Manufacturer column in clinical_features_with_Huvos.csv)
+    combat (separate flag, --combat 1): ComBat harmonisation over the
+    'Manufacturer' batch. Can be added to any mode. The Manufacturer column
+    is written to the label file before the run.
 
     mode 9 - mode 7 restricted to PyRadiomics features only
     Use modes 6-9 with --label_type Huvos. The label and data are unchanged;
@@ -204,6 +205,9 @@ def editconfig(mode=0):
                   }
         }
     
+    if mode not in range(10) or mode == 8:
+        raise ValueError(f'Unknown mode {mode}. Valid modes: 0-7 and 9 (mode 8 was removed; use --mode 7 --combat 1).')
+
     if mode == 1:
         # Add semantic features to existing overrides
         overrides['SelectFeatGroup'] = {
@@ -276,11 +280,11 @@ def editconfig(mode=0):
             'log_features': 'False',
         }
 
-    # Modes 6-8: small, prespecified model (reviewer request)
-    if mode in (6, 7, 8, 9):
+    # Modes 6-9: small, prespecified model (reviewer request)
+    if mode in (6, 7, 9):
         # Restrict the search to penalised logistic regression
         overrides.update(constrained_lr_overrides())
-    if mode in (7, 8, 9):
+    if mode in (7, 9):
         # Only shape and histogram features (original image, no wavelet/log)
         groups = {g: 'False' for g in ALL_FEATURE_GROUPS}
         groups['shape_features'] = 'True'
@@ -294,9 +298,9 @@ def editconfig(mode=0):
         # The PREDICT 3D shape features are NaN, see the feature QC notes.
         overrides['SelectFeatGroup']['toolbox'] = 'PyRadiomics'
         overrides['SelectFeatGroup']['histogram_features'] = 'False'
-    if mode == 8:
+    if combat == 1:
         # ComBat harmonisation: 'Manufacturer' must be a column in the label
-        # file (clinical_features_with_Huvos.csv) for the experiment folder.
+        # file (clinical_features_with_Huvos.csv); main() writes it before the run.
         overrides['General']['ComBat'] = 'True'
         overrides['ComBat'] = {
             'language': 'python',
@@ -384,6 +388,8 @@ if __name__ == '__main__':
                         help='Huvos, WIR, Children, AYA, Older_adults, Conventional_OS, femur, Philips_1.5T')
     parser.add_argument('--overfit', type=int, default=0,
                         help='Whether to create overfit splits (1) or not (0)')
+    parser.add_argument('--combat', type=int, default=0,
+                        help='Add ComBat harmonisation over Manufacturer (1) or not (0). Works with any mode.')
     args = parser.parse_args()
     
     # print parsed arguments
@@ -392,7 +398,8 @@ if __name__ == '__main__':
     print(f"Version: {args.version}")
     print(f"Mode: {args.mode}")
     print(f"Label Type: {args.label_type}") 
-    print(f"Overfit: {args.overfit}") 
+    print(f"Overfit: {args.overfit}")
+    print(f"ComBat: {args.combat}")
 
-    main(experiment_name=args.exp_name, modality=args.modality, version=args.version, 
-            mode=args.mode, type=args.label_type, overfit=args.overfit)
+    main(experiment_name=args.exp_name, modality=args.modality, version=args.version,
+            mode=args.mode, type=args.label_type, overfit=args.overfit, combat=args.combat)
