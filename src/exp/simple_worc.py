@@ -184,7 +184,8 @@ def editconfig(mode=0):
     mode 8 - mode 7 + ComBat harmonisation over the 'Manufacturer' batch
              (needs a Manufacturer column in clinical_features_with_Huvos.csv)
 
-    Use modes 6-8 with --label_type Huvos. The label and data are unchanged;
+    mode 9 - mode 7 restricted to PyRadiomics features only
+    Use modes 6-9 with --label_type Huvos. The label and data are unchanged;
     only the WORC configuration is restricted.
     """
 
@@ -270,16 +271,20 @@ def editconfig(mode=0):
         }
 
     # Modes 6-8: small, prespecified model (reviewer request)
-    if mode in (6, 7, 8):
+    if mode in (6, 7, 8, 9):
         # Restrict the search to penalised logistic regression
         overrides.update(constrained_lr_overrides())
-    if mode in (7, 8):
+    if mode in (7, 8, 9):
         # Only shape and histogram features (original image, no wavelet/log)
         groups = {g: 'False' for g in ALL_FEATURE_GROUPS}
         groups['shape_features'] = 'True'
         groups['histogram_features'] = 'True'
         groups['original_features'] = 'True'
         overrides['SelectFeatGroup'] = groups
+    if mode == 9:
+        # Same as mode 7, but only features extracted by PyRadiomics
+        # (the PREDICT 3D shape features are NaN, see the feature QC notes)
+        overrides['SelectFeatGroup']['toolbox'] = 'PyRadiomics'
     if mode == 8:
         # ComBat harmonisation: 'Manufacturer' must be a column in the label
         # file (clinical_features_with_Huvos.csv) for the experiment folder.
