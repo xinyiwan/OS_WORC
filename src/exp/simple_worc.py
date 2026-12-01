@@ -416,7 +416,7 @@ if __name__ == '__main__':
     parser.add_argument('--combat', type=int, default=0,
                         help='Add ComBat harmonisation over Manufacturer (1) or not (0). Works with any mode.')
     parser.add_argument('--dummy_subjects_from', type=str, default=None,
-                        help='Clinical-only baseline: run on the dummy images, using only the subjects of this modality (e.g. T1W, T2W_FS, T1W_FS_C). Use with --label_type Huvos.')
+                        help='Clinical-only baseline: run on the dummy images, using only the subjects of this modality (e.g. T1W, T2W_FS, T1W_FS_C), or of several joined by + (e.g. T1W+T1W_FS_C: subjects with all of them). Use with --label_type Huvos.')
     args = parser.parse_args()
     
     # print parsed arguments

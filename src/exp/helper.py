@@ -680,35 +680,51 @@ EXP_DATA_ROOT = '/projects/0/prjs1425/Osteosarcoma_WORC/exp_data'
 DUMMY_DATA_ROOT = os.path.join(EXP_DATA_ROOT, 'dummy')
 
 
-def get_dummy_imgs_by_modality(source_modality, version, exp_name):
-    """
-    Clinical-only baseline on the dummy images, restricted to the subjects
-    that have source_modality (e.g. 'T1W', 'T2W_FS', 'T1W_FS_C') in this version.
-
-    Every subject's dummy image and mask are the same files, so only the
-    subject list changes. The clinical and split files are written to
-    exp_data/<exp_name>/<version>; the shared dummy folder is not modified.
-    """
+def get_subjects_by_modality(modality, version):
+    """Subject IDs with a complete image + mask in one modality and version."""
     image_file_name = 'image.nii.gz'
     segmentation_file_name = 'mask.nii.gz'
-
-    # Subjects with a complete image + mask in the source modality
-    source_dir = os.path.join(EXP_DATA_ROOT, source_modality, version)
-    source_pids = set()
+    source_dir = os.path.join(EXP_DATA_ROOT, modality, version)
+    pids = set()
     for img_path in glob.glob(os.path.join(source_dir, '*', image_file_name)):
         if not os.path.exists(img_path.replace(image_file_name, segmentation_file_name)):
             continue
         patient_dir = os.path.basename(os.path.dirname(img_path))
         # Remove the trailing _01, _02, etc. to get the subject ID
-        source_pids.add(patient_dir[:-3] if '_' in patient_dir else patient_dir)
+        pids.add(patient_dir[:-3] if '_' in patient_dir else patient_dir)
+    return pids
 
-    # Keep only subjects that also have a dummy image in this version
-    dummy_dir = os.path.join(DUMMY_DATA_ROOT, version)
+
+def get_dummy_imgs_by_modality(source_modality, version, exp_name):
+    """
+    Clinical-only baseline on the dummy images, restricted to the subjects
+    that have source_modality in this version. source_modality can be one
+    modality ('T1W') or several joined by '+' ('T1W+T1W_FS_C'); then only
+    subjects with all of them are used, as in get_imgs_by_mrigroup.
+
+    Every subject has one dummy image and mask (the same files for all),
+    so each subject appears once no matter how many images it has.
+    The clinical and split files are written to exp_data/<exp_name>/<version>;
+    the shared dummy folder is not modified.
+    """
+    image_file_name = 'image.nii.gz'
+    segmentation_file_name = 'mask.nii.gz'
+
+    modalities = source_modality.split('+')
+    per_modality = {m: get_subjects_by_modality(m, version) for m in modalities}
+    for m, pids in per_modality.items():
+        print(f"Subjects with {m} ({version}): {len(pids)}")
+    source_pids = set.intersection(*per_modality.values())
+
+    # Keep only subjects that also have a dummy image. The dummy images are
+    # the same for every version, so they are read from dummy/v0 (the only
+    # dummy folder); the output folder below still uses the requested version.
+    dummy_dir = os.path.join(DUMMY_DATA_ROOT, 'v0')
     dummy_pids = sorted(pid for pid in source_pids
                         if os.path.exists(os.path.join(dummy_dir, pid, image_file_name)))
     skipped = sorted(source_pids - set(dummy_pids))
 
-    print(f"Subjects with {source_modality} ({version}): {len(source_pids)}; "
+    print(f"Subjects with all of {source_modality} ({version}): {len(source_pids)}; "
           f"with a dummy image: {len(dummy_pids)}")
     if skipped:
         print(f"Warning: {len(skipped)} subjects have no dummy image and are skipped: {skipped}")
