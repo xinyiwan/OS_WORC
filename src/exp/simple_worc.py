@@ -10,7 +10,7 @@ import pandas as pd
 import json
 import fastr
 import glob
-from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner, get_dummy_imgs_by_modality, MERGED_META
+from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner, get_imgs_by_chemo, get_dummy_imgs_by_modality, MERGED_META
 from scanner_subset import add_batch_column
 
 # Define the folder this script is in, so we can easily find the example data
@@ -55,6 +55,13 @@ def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, fe
     
     if type == 'Conventional_OS':
         images_dict, segs_dict, exp_data_dir = get_imgs_by_subtype(modality=modality, version=version, exp_name=type, subtype="conventional")
+        imagedatadir = exp_data_dir
+        label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
+        label_name = ['Huvosnew']
+
+    # Patients who had 2 MAP or 3 AP before surgery (CTX_pre_op_new)
+    if type == 'CTX_2MAP_3AP':
+        images_dict, segs_dict, exp_data_dir = get_imgs_by_chemo(modality=modality, version=version, exp_name=type, regimen='2 MAP or 3 AP')
         imagedatadir = exp_data_dir
         label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
         label_name = ['Huvosnew']
@@ -117,7 +124,7 @@ def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, fe
     elif dummy_from or (type == 'Children') or (type == 'AYA') or (type == 'Older_adults') \
         or (type == 'T1W+T1W_FS_C') or (type == 'T1W+T2W_FS') or \
         (type =='T2W_FS+T1W_FS_C') or (type == 'T1W+T1W_FS_C+T2W_FS') \
-        or (type == 'Conventional_OS') or (type == 'femur') \
+        or (type == 'Conventional_OS') or (type == 'femur') or (type == 'CTX_2MAP_3AP') \
         or (type in ('Philips_1.5T', 'Philips_1.5T_internal')):
         experiment._images_train.append(images_dict)
         experiment._segmentations_train.append(segs_dict) 
@@ -408,7 +415,7 @@ if __name__ == '__main__':
     parser.add_argument('--mode', type=int,
                         help='Mode to control the inclusion of clinical features')
     parser.add_argument('--label_type', type=str, default='Huvos',
-                        help='Huvos, WIR, Children, AYA, Older_adults, Conventional_OS, femur, Philips_1.5T, Philips_1.5T_internal')
+                        help='Huvos, WIR, Children, AYA, Older_adults, Conventional_OS, femur, Philips_1.5T, Philips_1.5T_internal, CTX_2MAP_3AP')
     parser.add_argument('--overfit', type=int, default=0,
                         help='Whether to create overfit splits (1) or not (0)')
     parser.add_argument('--features_dir', type=str, default=None,

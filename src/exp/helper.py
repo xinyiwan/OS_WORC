@@ -248,6 +248,25 @@ def get_imgs_by_scanner(modality, version, exp_name, manufacturer='PHILIPS', tes
     return get_imgs_by_subtype(modality, version, exp_name,
                                subtype=None, included_pids=included_pids)
 
+def get_imgs_by_chemo(modality, version, exp_name, regimen='2 MAP or 3 AP'):
+    """
+    Keep only patients whose pre-operative chemotherapy (CTX_pre_op_new) is
+    `regimen`, e.g. '2 MAP or 3 AP'. The match ignores case and extra spaces.
+    Returns the same tuple as get_imgs_by_subtype.
+    """
+    def norm(text):
+        return ' '.join(str(text).split()).casefold()
+
+    raw = DATA_C['CTX_pre_op_new']
+    matches = raw.map(lambda v: pd.notna(v) and norm(v) == norm(regimen))
+    included_pids = DATA_C.loc[matches, 'Patient'].tolist()
+    if not included_pids:
+        observed = sorted(set(raw.dropna().astype(str)))
+        raise ValueError(f"No patients with CTX_pre_op_new = '{regimen}'. Observed values: {observed}")
+    print(f"{len(included_pids)} patients with CTX_pre_op_new = '{regimen}'")
+    return get_imgs_by_subtype(modality, version, exp_name, subtype=None, included_pids=included_pids)
+
+
 def get_imgs_by_subtype(modality, version, exp_name, subtype=None, col_name='Diagnosis_high', included_pids=None):
     """
     Filter images by diagnosis subtype, or by an explicit list of patients.
