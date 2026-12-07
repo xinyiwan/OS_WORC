@@ -248,22 +248,29 @@ def get_imgs_by_scanner(modality, version, exp_name, manufacturer='PHILIPS', tes
     return get_imgs_by_subtype(modality, version, exp_name,
                                subtype=None, included_pids=included_pids)
 
+# CTX_pre_op_new in WORC_clinical_input.csv is a LabelEncoder code (clean.py
+# categorize). Codes follow the alphabetical order of the text values, checked
+# against included_pid_full_cli_info_loc.csv (105 patients):
+#   0 '1 MAP or 2 AP' (4), 1 '2 MAP or 3 AP' (89), 2 '<1 MAP or <2 AP' (2),
+#   3 '>2 MAP or >3 AP' (6), 4 unknown/blank (4)
+CTX_PRE_OP_CODES = {'1 MAP or 2 AP': 0, '2 MAP or 3 AP': 1, '<1 MAP or <2 AP': 2,
+                    '>2 MAP or >3 AP': 3, 'unknown': 4}
+
+
 def get_imgs_by_chemo(modality, version, exp_name, regimen='2 MAP or 3 AP'):
     """
-    Keep only patients whose pre-operative chemotherapy (CTX_pre_op_new) is
-    `regimen`, e.g. '2 MAP or 3 AP'. The match ignores case and extra spaces.
+    Keep only patients whose pre-operative chemotherapy is `regimen`
+    (a text category from CTX_PRE_OP_CODES). The label file stores the code,
+    so the regimen is selected by its code.
     Returns the same tuple as get_imgs_by_subtype.
     """
-    def norm(text):
-        return ' '.join(str(text).split()).casefold()
-
-    raw = DATA_C['CTX_pre_op_new']
-    matches = raw.map(lambda v: pd.notna(v) and norm(v) == norm(regimen))
-    included_pids = DATA_C.loc[matches, 'Patient'].tolist()
+    if regimen not in CTX_PRE_OP_CODES:
+        raise ValueError(f"Unknown regimen '{regimen}'. Known: {sorted(CTX_PRE_OP_CODES)}")
+    code = CTX_PRE_OP_CODES[regimen]
+    included_pids = DATA_C.loc[DATA_C['CTX_pre_op_new'] == code, 'Patient'].tolist()
     if not included_pids:
-        observed = sorted(set(raw.dropna().astype(str)))
-        raise ValueError(f"No patients with CTX_pre_op_new = '{regimen}'. Observed values: {observed}")
-    print(f"{len(included_pids)} patients with CTX_pre_op_new = '{regimen}'")
+        raise ValueError(f"No patients with CTX_pre_op_new code {code} ({regimen}).")
+    print(f"{len(included_pids)} patients with CTX_pre_op_new = {code} ({regimen})")
     return get_imgs_by_subtype(modality, version, exp_name, subtype=None, included_pids=included_pids)
 
 
