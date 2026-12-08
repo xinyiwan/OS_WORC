@@ -33,6 +33,7 @@ python simple_worc.py --exp_name NAME --modality T1W_FS_C --version v1 \
 | 6 | Small model: penalised logistic regression (L2) only, 100 iterations |
 | 7 | Mode 6 + only shape, histogram and original features |
 | 9 | Mode 7 restricted to PyRadiomics features (shape only, since PyRadiomics here has no histogram features) |
+| 10 | Mode 6 search (LR only), shape features only from both PREDICT and PyRadiomics (toolbox `All`) |
 
 Modes 6 to 9 are the reviewer-requested sanity checks. Use them with `--label_type Huvos`.
 

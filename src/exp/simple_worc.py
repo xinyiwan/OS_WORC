@@ -222,6 +222,8 @@ def editconfig(mode=0, combat=0):
     is written to the label file before the run.
 
     mode 9 - mode 7 restricted to PyRadiomics features only
+    mode 10 - logistic regression only (as mode 6), shape features only,
+              from both PREDICT and PyRadiomics (toolbox 'All')
     Use modes 6-9 with --label_type Huvos. The label and data are unchanged;
     only the WORC configuration is restricted.
     """
@@ -235,8 +237,8 @@ def editconfig(mode=0, combat=0):
                   }
         }
     
-    if mode not in range(10) or mode == 8:
-        raise ValueError(f'Unknown mode {mode}. Valid modes: 0-7 and 9 (mode 8 was removed; use --mode 7 --combat 1).')
+    if mode not in range(11) or mode == 8:
+        raise ValueError(f'Unknown mode {mode}. Valid modes: 0-7, 9 and 10 (mode 8 was removed; use --mode 7 --combat 1).')
 
     if mode == 1:
         # Add semantic features to existing overrides
@@ -320,6 +322,15 @@ def editconfig(mode=0, combat=0):
         groups['shape_features'] = 'True'
         groups['histogram_features'] = 'True'
         groups['original_features'] = 'True'
+        overrides['SelectFeatGroup'] = groups
+    if mode == 10:
+        # Shape features only, from both toolboxes (PREDICT and PyRadiomics).
+        # Same LR-only search as mode 6, so the model is small enough to fit.
+        overrides.update(constrained_lr_overrides())
+        groups = {g: 'False' for g in ALL_FEATURE_GROUPS}
+        groups['shape_features'] = 'True'
+        groups['original_features'] = 'True'
+        groups['toolbox'] = 'All'
         overrides['SelectFeatGroup'] = groups
     if mode == 9:
         # Same as mode 7, but only features extracted by PyRadiomics.
