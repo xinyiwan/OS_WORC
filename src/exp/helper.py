@@ -1,4 +1,4 @@
-import os, glob
+import os, glob, csv
 import pandas as pd
 import shutil
 from collections import Counter
@@ -272,6 +272,43 @@ def get_imgs_by_chemo(modality, version, exp_name, regimen='2 MAP or 3 AP'):
         raise ValueError(f"No patients with CTX_pre_op_new code {code} ({regimen}).")
     print(f"{len(included_pids)} patients with CTX_pre_op_new = {code} ({regimen})")
     return get_imgs_by_subtype(modality, version, exp_name, subtype=None, included_pids=included_pids)
+
+
+EXCLUDED_T2W_FS_STIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'excluded_T2W_FS_STIR.csv')
+
+
+def get_imgs_excluding_segmentations(modality, version, exp_name, excluded_csv=EXCLUDED_T2W_FS_STIR):
+    """
+    Images of `modality` without the segmentations listed in excluded_csv
+    (column 'segmentation', e.g. OS_000014_02). Used for T2W_FS without STIR.
+
+    Exclusion is per segmentation, not per subject: a subject keeps its other
+    images. A subject is in the clinical file only if at least one image remains.
+    Returns the same tuple as get_imgs_by_subtype.
+    """
+    with open(excluded_csv, newline='') as f:
+        excluded = {r['segmentation'].strip() for r in csv.DictReader(f)}
+
+    image_dir = os.path.join(EXP_DATA_ROOT, modality, version)
+    all_segs = [os.path.basename(os.path.dirname(p))
+                for p in glob.glob(os.path.join(image_dir, '*', 'image.nii.gz'))]
+    missing = sorted(excluded - set(all_segs))
+    if missing:
+        raise ValueError(f'Excluded segmentations not found in {image_dir}: {missing}')
+
+    kept = [s for s in all_segs if s not in excluded]
+    included_pids = sorted({s[:-3] if '_' in s else s for s in kept})
+    print(f'{len(excluded)} segmentations excluded; {len(kept)} kept from {len(included_pids)} subjects')
+
+    images_dict, segs_dict, exp_data_dir = get_imgs_by_subtype(
+        modality, version, exp_name, subtype=None, included_pids=included_pids)
+
+    # get_imgs_by_subtype takes every image of an included subject; drop the excluded ones.
+    # Keys are '<segmentation>_0'.
+    images_dict = {k: v for k, v in images_dict.items() if k[:-2] not in excluded}
+    segs_dict = {k: v for k, v in segs_dict.items() if k[:-2] not in excluded}
+    print(f'{len(images_dict)} images after exclusion')
+    return images_dict, segs_dict, exp_data_dir
 
 
 def get_imgs_by_subtype(modality, version, exp_name, subtype=None, col_name='Diagnosis_high', included_pids=None):

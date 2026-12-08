@@ -10,7 +10,7 @@ import pandas as pd
 import json
 import fastr
 import glob
-from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner, get_imgs_by_chemo, get_dummy_imgs_by_modality, MERGED_META
+from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner, get_imgs_by_chemo, get_imgs_excluding_segmentations, get_dummy_imgs_by_modality, MERGED_META
 from scanner_subset import add_batch_column
 
 # Define the folder this script is in, so we can easily find the example data
@@ -55,6 +55,16 @@ def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, fe
     
     if type == 'Conventional_OS':
         images_dict, segs_dict, exp_data_dir = get_imgs_by_subtype(modality=modality, version=version, exp_name=type, subtype="conventional")
+        imagedatadir = exp_data_dir
+        label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
+        label_name = ['Huvosnew']
+
+    # T2W_FS without the STIR segmentations (see excluded_T2W_FS_STIR.csv and
+    # src/revision/radiomics_heatmap). Only for --modality T2W_FS.
+    if type == 'T2W_FS_noSTIR':
+        if modality != 'T2W_FS':
+            raise ValueError('T2W_FS_noSTIR needs --modality T2W_FS.')
+        images_dict, segs_dict, exp_data_dir = get_imgs_excluding_segmentations(modality=modality, version=version, exp_name=type)
         imagedatadir = exp_data_dir
         label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
         label_name = ['Huvosnew']
@@ -124,7 +134,7 @@ def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, fe
     elif dummy_from or (type == 'Children') or (type == 'AYA') or (type == 'Older_adults') \
         or (type == 'T1W+T1W_FS_C') or (type == 'T1W+T2W_FS') or \
         (type =='T2W_FS+T1W_FS_C') or (type == 'T1W+T1W_FS_C+T2W_FS') \
-        or (type == 'Conventional_OS') or (type == 'femur') or (type == 'CTX_2MAP_3AP') \
+        or (type == 'Conventional_OS') or (type == 'femur') or (type == 'CTX_2MAP_3AP') or (type == 'T2W_FS_noSTIR') \
         or (type in ('Philips_1.5T', 'Philips_1.5T_internal')):
         experiment._images_train.append(images_dict)
         experiment._segmentations_train.append(segs_dict) 
@@ -426,7 +436,7 @@ if __name__ == '__main__':
     parser.add_argument('--mode', type=int,
                         help='Mode to control the inclusion of clinical features')
     parser.add_argument('--label_type', type=str, default='Huvos',
-                        help='Huvos, WIR, Children, AYA, Older_adults, Conventional_OS, femur, Philips_1.5T, Philips_1.5T_internal, CTX_2MAP_3AP')
+                        help='Huvos, WIR, Children, AYA, Older_adults, Conventional_OS, femur, Philips_1.5T, Philips_1.5T_internal, CTX_2MAP_3AP, T2W_FS_noSTIR (needs --modality T2W_FS)')
     parser.add_argument('--overfit', type=int, default=0,
                         help='Whether to create overfit splits (1) or not (0)')
     parser.add_argument('--features_dir', type=str, default=None,
