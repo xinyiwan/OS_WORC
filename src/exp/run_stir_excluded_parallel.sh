@@ -6,8 +6,8 @@
 #   DRY_RUN=1 bash run_stir_excluded_parallel.sh   # only write the job scripts, do not submit
 #   bash run_stir_excluded_parallel.sh             # write and submit all jobs
 #
-# Each job runs: simple_worc.py -> estimator.py -> combine.py (majority, average, max_prob),
-# as in the template. Every job uses --exclude_stir 1 (STIR removed from T2W_FS).
+# Each job runs simple_worc.py only (estimator.py and combine.py steps removed).
+# Every job uses --exclude_stir 1 (STIR removed from T2W_FS).
 #
 # Settings can be overridden with environment variables, e.g.
 #   PARTITION=genoa TIME=20:00:00 CPUS=192 bash run_stir_excluded_parallel.sh
@@ -40,6 +40,11 @@ RUNS=(
   "T2W_FS_Huvos|T2W_FS|v1|--mode 1 --label_type Huvos"
   "T2W_FS_Philips_1.5T|T2W_FS|v1|--mode 1 --label_type Philips_1.5T"
   "T2W_FS_Philips_1.5T_internal|T2W_FS|v1|--mode 1 --label_type Philips_1.5T_internal"
+
+  # Age-group analyses on T2W_FS
+  "AG_C_T2W_FS_v1|T2W_FS|v1|--mode 1 --label_type Children"
+  "AG_AYA_T2W_FS_v1|T2W_FS|v1|--mode 1 --label_type AYA"
+  "AG_OA_T2W_FS_v1|T2W_FS|v1|--mode 1 --label_type Older_adults"
 )
 
 write_job() {
@@ -75,16 +80,6 @@ source .env/bin/activate
 # Execute tasks
 ###########################
 python $REPO/src/exp/simple_worc.py --exp_name $name --modality $modality --version $version $args --exclude_stir 1
-python $REPO/src/analysis/estimator.py --exp_name $name --modality $modality --version $version --save_dir WORC_COM_OS_tmp
-python $REPO/src/analysis/combine.py  \\
-    --input_json $RES/$name/results.json \\
-    --method majority
-python $REPO/src/analysis/combine.py  \\
-    --input_json $RES/$name/results.json \\
-    --method average
-python $REPO/src/analysis/combine.py  \\
-    --input_json $RES/$name/results.json \\
-    --method max_prob
 EOF
   echo "$job_script"
 }
