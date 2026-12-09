@@ -18,7 +18,7 @@ set -euo pipefail
 REPO=${REPO:-/projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC}
 JOBDIR=${JOBDIR:-jobs_stir_excluded}
 PARTITION=${PARTITION:-genoa}
-TIME=${TIME:-20:00:00}
+TIME=${TIME:-10:00:00}
 CPUS=${CPUS:-192}
 DRY_RUN=${DRY_RUN:-0}
 RES=/projects/0/prjs1425/Osteosarcoma_WORC/res_analysis
@@ -39,7 +39,9 @@ RUNS=(
   # T2W_FS single-modality runs: default Huvos and the sensitivity subgroups
   "T2W_FS_Huvos|T2W_FS|v1|--mode 1 --label_type Huvos"
   "T2W_FS_Philips_1.5T|T2W_FS|v1|--mode 1 --label_type Philips_1.5T"
-  "T2W_FS_Philips_1.5T_internal|T2W_FS|v1|--mode 1 --label_type Philips_1.5T_internal"
+  "T2W_FS_shape_LR|T2W_FS|v1|--mode 10 --label_type Huvos"
+  "HomoNAC_T2W_FS|T2W_FS|v1|--mode 1 --label_type CTX_2MAP_3AP"
+  "Conventional_OS_T2W_FS|T2W_FS|v1|--mode 1 --label_type Conventional_OS"
 
   # Age-group analyses on T2W_FS
   "AG_C_T2W_FS_v1|T2W_FS|v1|--mode 1 --label_type Children"
