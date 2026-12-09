@@ -10,6 +10,7 @@ import pandas as pd
 import json
 import fastr
 import glob
+import helper
 from helper import get_imgs_by_agegroup, create_overfit_splits, get_imgs_by_mrigroup, get_imgs_by_subtype, get_imgs_by_scanner, get_imgs_by_chemo, get_imgs_excluding_segmentations, get_dummy_imgs_by_modality, MERGED_META
 from scanner_subset import add_batch_column
 
@@ -19,8 +20,10 @@ script_path = '/scratch-shared/xwan/Osteosarcoma/tmp'
 # Determine whether you would like to use WORC for binary_classification,
 modus = 'binary_classification'
 
-def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, features_dir=None, dummy_from=None):
+def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, features_dir=None, dummy_from=None, exclude_stir=1):
     """Execute WORC Tutorial experiment."""
+    # STIR is removed from T2W_FS in all analyses unless exclude_stir=0
+    helper.EXCLUDE_STIR = bool(exclude_stir)
     if features_dir and combat == 1:
         raise ValueError('Use either --features_dir (features already harmonised) or --combat 1 (WORC ComBat), not both.')
     if dummy_from and (type != 'Huvos' or combat == 1 or features_dir):
@@ -55,6 +58,15 @@ def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, fe
     
     if type == 'Conventional_OS':
         images_dict, segs_dict, exp_data_dir = get_imgs_by_subtype(modality=modality, version=version, exp_name=type, subtype="conventional")
+        imagedatadir = exp_data_dir
+        label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
+        label_name = ['Huvosnew']
+
+    # Default Huvos run on T2W_FS: WORC would read the folder itself and so
+    # include STIR. Build the images here instead, without STIR.
+    stir_routed = (type == 'Huvos' and modality == 'T2W_FS' and helper.EXCLUDE_STIR)
+    if stir_routed:
+        images_dict, segs_dict, exp_data_dir = get_imgs_excluding_segmentations(modality=modality, version=version, exp_name='Huvos_noSTIR')
         imagedatadir = exp_data_dir
         label_file = os.path.join(exp_data_dir, 'clinical_features_with_Huvos.csv')
         label_name = ['Huvosnew']
@@ -134,7 +146,7 @@ def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, fe
     elif dummy_from or (type == 'Children') or (type == 'AYA') or (type == 'Older_adults') \
         or (type == 'T1W+T1W_FS_C') or (type == 'T1W+T2W_FS') or \
         (type =='T2W_FS+T1W_FS_C') or (type == 'T1W+T1W_FS_C+T2W_FS') \
-        or (type == 'Conventional_OS') or (type == 'femur') or (type == 'CTX_2MAP_3AP') or (type == 'T2W_FS_noSTIR') \
+        or (type == 'Conventional_OS') or (type == 'femur') or (type == 'CTX_2MAP_3AP') or (type == 'T2W_FS_noSTIR') or stir_routed \
         or (type in ('Philips_1.5T', 'Philips_1.5T_internal')):
         experiment._images_train.append(images_dict)
         experiment._segmentations_train.append(segs_dict) 
@@ -443,6 +455,8 @@ if __name__ == '__main__':
                         help='Folder of precomputed feature files (one subfolder per image, each with features.hdf5), e.g. from harmonise_features.py. WORC then does not read images.')
     parser.add_argument('--combat', type=int, default=0,
                         help='Add ComBat harmonisation over Manufacturer (1) or not (0). Works with any mode.')
+    parser.add_argument('--exclude_stir', type=int, default=1,
+                        help='Exclude STIR scans from the T2W_FS group in every analysis: 1 (default) or 0 to keep them.')
     parser.add_argument('--dummy_subjects_from', type=str, default=None,
                         help='Clinical-only baseline: run on the dummy images, using only the subjects of this modality (e.g. T1W, T2W_FS, T1W_FS_C), or of several joined by + (e.g. T1W+T1W_FS_C: subjects with all of them). Use with --label_type Huvos.')
     args = parser.parse_args()
@@ -458,4 +472,5 @@ if __name__ == '__main__':
 
     main(experiment_name=args.exp_name, modality=args.modality, version=args.version,
             mode=args.mode, type=args.label_type, overfit=args.overfit, combat=args.combat,
-            features_dir=args.features_dir, dummy_from=args.dummy_subjects_from)
+            features_dir=args.features_dir, dummy_from=args.dummy_subjects_from,
+            exclude_stir=args.exclude_stir)

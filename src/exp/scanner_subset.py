@@ -128,8 +128,15 @@ def get_external_flags(labels_csv):
                 for r in csv.DictReader(f)}
 
 
+def get_stir_keys(labels_csv):
+    """{(Experiment, Scan)} of scans with Level_4 == 'STIR' in the mapped labels file."""
+    with open(labels_csv, newline='', encoding='utf-8-sig', errors='replace') as f:
+        return {(r['Experiment'].strip(), r['Scan'].strip())
+                for r in csv.DictReader(f) if r['Level_4'].strip() == 'STIR'}
+
+
 def get_pids_by_scanner(modality, meta_csv, manufacturer='PHILIPS', tesla='1.5',
-                        labels_csv=None, exclude_external=False):
+                        labels_csv=None, exclude_external=False, exclude_stir=False):
     """
     Return the patient IDs whose images of `modality` are all acquired on
     `manufacturer` at `tesla` Tesla.
@@ -170,6 +177,14 @@ def get_pids_by_scanner(modality, meta_csv, manufacturer='PHILIPS', tesla='1.5',
     rows = [r for r in rows
             if r['included'].strip().lower() == 'yes'
             and r['modality'].strip() == modality]
+
+    # STIR scans of T2W_FS are not part of the analysis, so they do not decide
+    # whether a patient is kept
+    if exclude_stir and modality == 'T2W_FS':
+        if labels_csv is None:
+            raise ValueError('exclude_stir=True needs labels_csv.')
+        stir = get_stir_keys(labels_csv)
+        rows = [r for r in rows if (r['Experiment'].strip(), r['Scan'].strip()) not in stir]
 
     # For each patient: True only if every image matches
     all_match = {}

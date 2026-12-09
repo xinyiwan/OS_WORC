@@ -18,6 +18,27 @@ DEFAULT_SPLITS = f'/projects/0/prjs1425/Osteosarcoma_WORC/image_records/balance_
 DATA_C = pd.read_csv(CLINI_INFO)
 DATA_C_LOC = pd.read_csv(CLINI_INFO_LOC)
 
+# STIR is excluded from the T2W_FS group in every analysis (decided). simple_worc
+# sets this from --exclude_stir (default 1). The segmentations are listed in
+# excluded_T2W_FS_STIR.csv (next to this file).
+EXCLUDE_STIR = True
+EXCLUDED_T2W_FS_STIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'excluded_T2W_FS_STIR.csv')
+_excluded_cache = None
+
+
+def excluded_segmentations():
+    """Set of T2W_FS segmentation folder names excluded as STIR (empty if EXCLUDE_STIR is off)."""
+    global _excluded_cache
+    if _excluded_cache is None:
+        with open(EXCLUDED_T2W_FS_STIR, newline='') as f:
+            _excluded_cache = {r['segmentation'].strip() for r in csv.DictReader(f)}
+    return _excluded_cache if EXCLUDE_STIR else set()
+
+
+def is_excluded_image(modality, folder_name):
+    """True if this image folder is an excluded STIR scan of T2W_FS."""
+    return modality == 'T2W_FS' and folder_name in excluded_segmentations()
+
 def get_imgs_by_agegroup(modality, version, age_group, exp_name):
     """
     age_group = Children: age < 16 
@@ -35,7 +56,8 @@ def get_imgs_by_agegroup(modality, version, age_group, exp_name):
     segmentation_file_name = 'mask.nii.gz'
 
     imagedatadir = f'/projects/0/prjs1425/Osteosarcoma_WORC/exp_data/{modality}/{version}'
-    images = glob.glob(os.path.join(imagedatadir, "*", image_file_name))
+    images = [p for p in glob.glob(os.path.join(imagedatadir, "*", image_file_name))
+              if not is_excluded_image(modality, os.path.basename(os.path.dirname(p)))]
 
     # Filter images and segmentations to only include patients in the specified age group
     filtered_images = []
@@ -242,7 +264,8 @@ def get_imgs_by_scanner(modality, version, exp_name, manufacturer='PHILIPS', tes
     included_pids = get_pids_by_scanner(modality, MERGED_META,
                                         manufacturer=manufacturer, tesla=tesla,
                                         labels_csv=MAPPED_LABELS,
-                                        exclude_external=exclude_external)
+                                        exclude_external=exclude_external,
+                                        exclude_stir=EXCLUDE_STIR)
     label = ' and not external' if exclude_external else ''
     print(f"{len(included_pids)} patients with {modality} on {manufacturer} at {tesla}T{label}")
     return get_imgs_by_subtype(modality, version, exp_name,
@@ -338,7 +361,8 @@ def get_imgs_by_subtype(modality, version, exp_name, subtype=None, col_name='Dia
     segmentation_file_name = 'mask.nii.gz'
 
     imagedatadir = f'/projects/0/prjs1425/Osteosarcoma_WORC/exp_data/{modality}/{version}/'
-    images = glob.glob(os.path.join(imagedatadir, "*", image_file_name))
+    images = [p for p in glob.glob(os.path.join(imagedatadir, "*", image_file_name))
+              if not is_excluded_image(modality, os.path.basename(os.path.dirname(p)))]
 
     # Filter images and segmentations to only include patients with the specified subtype
     filtered_images = []
@@ -548,7 +572,8 @@ def get_imgs_by_mrigroup(modalities, version, exp_name):
     
     for modality in modalities:
         imagedatadir = f'/projects/0/prjs1425/Osteosarcoma_WORC/exp_data/{modality}/{version}'
-        images = glob.glob(os.path.join(imagedatadir, "*", image_file_name))
+        images = [p for p in glob.glob(os.path.join(imagedatadir, "*", image_file_name))
+              if not is_excluded_image(modality, os.path.basename(os.path.dirname(p)))]
         
         for img_path in images:
             seg_path = img_path.replace(image_file_name, segmentation_file_name)
@@ -753,6 +778,8 @@ def get_subjects_by_modality(modality, version):
         if not os.path.exists(img_path.replace(image_file_name, segmentation_file_name)):
             continue
         patient_dir = os.path.basename(os.path.dirname(img_path))
+        if is_excluded_image(modality, patient_dir):
+            continue
         # Remove the trailing _01, _02, etc. to get the subject ID
         pids.add(patient_dir[:-3] if '_' in patient_dir else patient_dir)
     return pids

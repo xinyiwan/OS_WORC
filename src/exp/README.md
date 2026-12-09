@@ -19,6 +19,7 @@ python simple_worc.py --exp_name NAME --modality T1W_FS_C --version v1 \
 | `--label_type` | `Huvos` | Outcome: `Huvos` (poor vs good response) is the main one. Also `WIR`, `Children`, `AYA`, `Older_adults`, `Conventional_OS`, `femur`, `Philips_1.5T`. |
 | `--overfit` | `0` | `1` creates overfit-check splits. |
 | `--combat` | `0` | `1` adds ComBat harmonisation over the `Manufacturer` batch. Works with any mode. |
+| `--exclude_stir` | `1` | `1` removes the 12 STIR scans from the T2W_FS group in every analysis (baseline, subgroups, combined models). `0` keeps them, to reproduce older runs. The list is `excluded_T2W_FS_STIR.csv`. |
 
 ## Modes
 
