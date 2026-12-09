@@ -39,6 +39,25 @@ def is_excluded_image(modality, folder_name):
     """True if this image folder is an excluded STIR scan of T2W_FS."""
     return modality == 'T2W_FS' and folder_name in excluded_segmentations()
 
+
+def drop_subjects_without_images(modality, version, pids):
+    """
+    With STIR excluded from T2W_FS, drop subjects whose only T2W_FS images are
+    STIR: they would be in the labels and splits with no image, and WORC fails
+    at classification. Returns the remaining IDs in the original order.
+    """
+    if not (modality == 'T2W_FS' and EXCLUDE_STIR):
+        return pids
+    kept = set()
+    for img in glob.glob(os.path.join(EXP_DATA_ROOT, modality, version, '*', 'image.nii.gz')):
+        folder = os.path.basename(os.path.dirname(img))
+        if not is_excluded_image(modality, folder):
+            kept.add(folder[:-3] if '_' in folder else folder)
+    dropped = sorted(set(pids) - kept)
+    if dropped:
+        print(f'Dropped {len(dropped)} subjects with no image left after STIR exclusion: {dropped}')
+    return [p for p in pids if p in kept]
+
 def get_imgs_by_agegroup(modality, version, age_group, exp_name):
     """
     age_group = Children: age < 16 
@@ -48,6 +67,7 @@ def get_imgs_by_agegroup(modality, version, age_group, exp_name):
     DATA_C['Age_Start'] = DATA_C['Age_Start'].replace(',','.', regex=True).astype(float)
     DATA_C['Age_group'] = DATA_C['Age_Start'].apply(categorize_age)
     included_pids = DATA_C[DATA_C['Age_group'] == age_group]['Patient'].tolist()
+    included_pids = drop_subjects_without_images(modality, version, included_pids)
 
     exp_data_dir = os.path.join('/projects/0/prjs1425/Osteosarcoma_WORC/exp_data', exp_name, modality, version)
     os.makedirs(exp_data_dir, exist_ok=True)
@@ -352,6 +372,7 @@ def get_imgs_by_subtype(modality, version, exp_name, subtype=None, col_name='Dia
     else:
         raise ValueError(f"Invalid subtype: {subtype}. Must be 'conventional' or 'loc_prim_code' for now")
 
+    included_pids = drop_subjects_without_images(modality, version, included_pids)
     print(f"Found {len(included_pids)} patients with {col_name} = {1 if subtype == 'high' else 0}")
 
     exp_data_dir = os.path.join('/projects/0/prjs1425/Osteosarcoma_WORC/exp_data', exp_name, modality, version)
