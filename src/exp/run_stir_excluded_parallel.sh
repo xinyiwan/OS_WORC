@@ -21,7 +21,7 @@ PARTITION=${PARTITION:-genoa}
 TIME=${TIME:-10:00:00}
 CPUS=${CPUS:-192}
 DRY_RUN=${DRY_RUN:-0}
-RES=/projects/0/prjs1425/Osteosarcoma_WORC/res_analysis
+RES=/scratch-shared/xwan/Osteosarcoma/res
 
 # name | modality | version | simple_worc arguments
 RUNS=(
@@ -59,8 +59,8 @@ write_job() {
 # Settings for slurm
 ###########################
 #SBATCH --job-name=$name
-#SBATCH --out=logs_COM/%x_%j.out
-#SBATCH --error=logs_COM_error/%x_%j.err
+#SBATCH --out=/scratch-shared/xwan/Osteosarcoma/log/%x_%j.out
+#SBATCH --error=/scratch-shared/xwan/Osteosarcoma/log_err/%x_%j.err
 #SBATCH --time=$TIME
 #SBATCH --partition=$PARTITION
 #SBATCH --ntasks=1
