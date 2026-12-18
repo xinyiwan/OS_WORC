@@ -15,10 +15,10 @@ import nibabel as nib
 import numpy as np
 
 
-def find_masks(root):
+def find_masks(root, name):
     for dirpath, _, files in os.walk(root):
         for fn in sorted(files):
-            if fn.endswith(('.nii', '.nii.gz')):
+            if fn == name:
                 yield os.path.join(dirpath, fn)
 
 
@@ -34,10 +34,12 @@ def main():
     ap.add_argument('--min-voxels', type=int, default=10,
                     help='masks with fewer non-zero voxels are reported (default 10)')
     ap.add_argument('--out', help='CSV file with counts for all masks')
+    ap.add_argument('--name', default='mask.nii.gz',
+                    help='file name to look for (default mask.nii.gz)')
     args = ap.parse_args()
 
     rows = []
-    for path in find_masks(args.mask_dir):
+    for path in find_masks(args.mask_dir, args.name):
         try:
             n, shape = count_voxels(path)
         except Exception as e:  # unreadable file is also a problem worth seeing
