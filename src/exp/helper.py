@@ -35,8 +35,15 @@ def excluded_segmentations():
     return _excluded_cache if EXCLUDE_STIR else set()
 
 
+# (modality, image folder) pairs to leave out, set with simple_worc --exclude_image
+# (e.g. T1W:OS_000056_03). Empty by default.
+EXCLUDED_IMAGES = set()
+
+
 def is_excluded_image(modality, folder_name):
-    """True if this image folder is an excluded STIR scan of T2W_FS."""
+    """True if this image is excluded by --exclude_image or is an excluded STIR scan of T2W_FS."""
+    if (modality, folder_name) in EXCLUDED_IMAGES:
+        return True
     return modality == 'T2W_FS' and folder_name in excluded_segmentations()
 
 

@@ -20,10 +20,14 @@ script_path = '/scratch-shared/xwan/Osteosarcoma/tmp'
 # Determine whether you would like to use WORC for binary_classification,
 modus = 'binary_classification'
 
-def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, features_dir=None, dummy_from=None, exclude_stir=1):
+def main(experiment_name, modality, version, mode, type, overfit=0, combat=0, features_dir=None, dummy_from=None, exclude_stir=1, exclude_image=None):
     """Execute WORC Tutorial experiment."""
     # STIR is removed from T2W_FS in all analyses unless exclude_stir=0
     helper.EXCLUDE_STIR = bool(exclude_stir)
+    # Single images left out, as (modality, folder) pairs, e.g. ('T1W', 'OS_000056_03')
+    helper.EXCLUDED_IMAGES = set(exclude_image or [])
+    if helper.EXCLUDED_IMAGES:
+        print(f"Excluding images: {sorted(helper.EXCLUDED_IMAGES)}")
     if features_dir and combat == 1:
         raise ValueError('Use either --features_dir (features already harmonised) or --combat 1 (WORC ComBat), not both.')
     if dummy_from and (type != 'Huvos' or combat == 1 or features_dir):
@@ -457,6 +461,8 @@ if __name__ == '__main__':
                         help='Add ComBat harmonisation over Manufacturer (1) or not (0). Works with any mode.')
     parser.add_argument('--exclude_stir', type=int, default=1,
                         help='Exclude STIR scans from the T2W_FS group in every analysis: 1 (default) or 0 to keep them.')
+    parser.add_argument('--exclude_image', type=str, default=None,
+                        help='Images to leave out, comma-separated MODALITY:FOLDER pairs, e.g. T1W:OS_000056_03. Other modalities of that subject stay.')
     parser.add_argument('--dummy_subjects_from', type=str, default=None,
                         help='Clinical-only baseline: run on the dummy images, using only the subjects of this modality (e.g. T1W, T2W_FS, T1W_FS_C), or of several joined by + (e.g. T1W+T1W_FS_C: subjects with all of them). Use with --label_type Huvos.')
     args = parser.parse_args()
@@ -473,4 +479,5 @@ if __name__ == '__main__':
     main(experiment_name=args.exp_name, modality=args.modality, version=args.version,
             mode=args.mode, type=args.label_type, overfit=args.overfit, combat=args.combat,
             features_dir=args.features_dir, dummy_from=args.dummy_subjects_from,
-            exclude_stir=args.exclude_stir)
+            exclude_stir=args.exclude_stir,
+            exclude_image=[tuple(e.strip().split(':', 1)) for e in args.exclude_image.split(',') if e.strip()] if args.exclude_image else None)
