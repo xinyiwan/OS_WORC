@@ -22,7 +22,7 @@ DATA_C_LOC = pd.read_csv(CLINI_INFO_LOC)
 # sets this from --exclude_stir (default 1). The segmentations are listed in
 # excluded_T2W_FS_STIR.csv (next to this file).
 EXCLUDE_STIR = True
-EXCLUDED_T2W_FS_STIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'excluded_T2W_FS_STIR.csv')
+EXCLUDED_T2W_FS_STIR = "/projects/0/prjs1425/Osteosarcoma_WORC/OS_WORC/src/exp/excluded_T2W_FS_STIR.csv"
 _excluded_cache = None
 
 

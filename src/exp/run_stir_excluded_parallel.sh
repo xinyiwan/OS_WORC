@@ -25,11 +25,11 @@ RES=/scratch-shared/xwan/Osteosarcoma/res
 
 # name | modality | version | simple_worc arguments
 RUNS=(
-  # Clinical-only baselines on the dummy images, T2W-containing subject sets
-  "dummy_T2W_FS_clin|dummy|v1|--mode 2 --label_type Huvos --dummy_subjects_from T2W_FS"
-  "dummy_T1W_T2W_FS_clin|dummy|v1|--mode 2 --label_type Huvos --dummy_subjects_from T1W+T2W_FS"
-  "dummy_T2W_FS_T1W_FS_C_clin|dummy|v1|--mode 2 --label_type Huvos --dummy_subjects_from T2W_FS+T1W_FS_C"
-  "dummy_all_three_clin|dummy|v1|--mode 2 --label_type Huvos --dummy_subjects_from T1W+T1W_FS_C+T2W_FS"
+  # # Clinical-only baselines on the dummy images, T2W-containing subject sets
+  # "dummy_T2W_FS_clin|dummy|v1|--mode 2 --label_type Huvos --dummy_subjects_from T2W_FS"
+  # "dummy_T1W_T2W_FS_clin|dummy|v1|--mode 2 --label_type Huvos --dummy_subjects_from T1W+T2W_FS"
+  # "dummy_T2W_FS_T1W_FS_C_clin|dummy|v1|--mode 2 --label_type Huvos --dummy_subjects_from T2W_FS+T1W_FS_C"
+  # "dummy_all_three_clin|dummy|v1|--mode 2 --label_type Huvos --dummy_subjects_from T1W+T1W_FS_C+T2W_FS"
 
   # Combined models (imaging + clinical) on multi-modality subject sets
   "combined_T1W_T2W_FS|T1W|v1|--mode 1 --label_type T1W+T2W_FS"
@@ -59,8 +59,8 @@ write_job() {
 # Settings for slurm
 ###########################
 #SBATCH --job-name=$name
-#SBATCH --out=/scratch-shared/xwan/Osteosarcoma/log/%x_%j.out
-#SBATCH --error=/scratch-shared/xwan/Osteosarcoma/log_err/%x_%j.err
+#SBATCH --out=/scratch-shared/xwan/Osteosarcoma/log_stir/%x_%j.out
+#SBATCH --error=/scratch-shared/xwan/Osteosarcoma/log_stir_err/%x_%j.err
 #SBATCH --time=$TIME
 #SBATCH --partition=$PARTITION
 #SBATCH --ntasks=1
@@ -74,8 +74,7 @@ write_job() {
 module purge
 module load 2023
 module load Python/3.11.3-GCCcore-12.3.0
-cd $REPO
-source .env/bin/activate
+source /projects/0/prjs1425/Osteosarcoma_WORC/.env/bin/activate
 
 
 ###########################
